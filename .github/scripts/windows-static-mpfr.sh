@@ -26,8 +26,13 @@ esac
 
 if [[ -x "$MINGW_PREFIX/bin/gcc" ]]; then
   CC_BIN="$MINGW_PREFIX/bin/gcc"
+  CXX_BIN="$MINGW_PREFIX/bin/g++"
+  LIBGCC_FLAG="-static-libgcc"
 elif [[ -x "$MINGW_PREFIX/bin/clang" ]]; then
   CC_BIN="$MINGW_PREFIX/bin/clang"
+  CXX_BIN="$MINGW_PREFIX/bin/clang++"
+  # CLANGARM64 uses compiler-rt. -static-libgcc makes the driver look for libgcc.
+  LIBGCC_FLAG=""
 else
   echo "no gcc or clang under $MINGW_PREFIX/bin" >&2
   exit 1
@@ -86,14 +91,21 @@ fi
 
 LIB_WIN="$(cygpath -m "$ROOT/prefix/lib")"
 INC_WIN="$(cygpath -m "$ROOT/prefix/include")"
+# Go is a Windows process. An MSYS path in CC is ignored and cgo falls back to
+# x86 gcc, which cannot assemble runtime/cgo/gcc_arm64.S (ldp / stp).
+CC_WIN="$(cygpath -m "$CC_BIN")"
+CXX_WIN="$(cygpath -m "$CXX_BIN")"
 cat > "$ROOT/cgo-env.sh" <<EOF
+export CC="${CC_WIN}"
+export CXX="${CXX_WIN}"
 export CGO_CPPFLAGS="-DGMP_STATICLIB -I${INC_WIN}"
 export CGO_CFLAGS="-DGMP_STATICLIB -I${INC_WIN}"
-export CGO_LDFLAGS="-L${LIB_WIN} -Wl,-Bstatic -lmpfr -lgmp -lzstd -Wl,-Bdynamic -lbcrypt -static-libgcc"
+export CGO_LDFLAGS="-L${LIB_WIN} -Wl,-Bstatic -lmpfr -lgmp -lzstd -Wl,-Bdynamic -lbcrypt ${LIBGCC_FLAG}"
 unset LIBRARY_PATH || true
 unset PKG_CONFIG_PATH || true
 EOF
 
 echo "static mpfr ready"
+echo "CC=${CC_WIN}"
 echo "CGO_CPPFLAGS=-DGMP_STATICLIB -I${INC_WIN}"
-echo "CGO_LDFLAGS=-L${LIB_WIN} -Wl,-Bstatic -lmpfr -lgmp -lzstd -Wl,-Bdynamic -lbcrypt -static-libgcc"
+echo "CGO_LDFLAGS=-L${LIB_WIN} -Wl,-Bstatic -lmpfr -lgmp -lzstd -Wl,-Bdynamic -lbcrypt ${LIBGCC_FLAG}"
