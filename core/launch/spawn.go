@@ -29,6 +29,7 @@ func TCPListenOpen(hostPort string, timeout time.Duration) bool {
 	if !strings.Contains(hostPort, ":") {
 		hostPort = "127.0.0.1:" + hostPort
 	}
+	hostPort = dialableHostPort(hostPort)
 	d := net.Dialer{Timeout: timeout}
 	conn, err := d.Dial("tcp", hostPort)
 	if err != nil {
@@ -36,6 +37,21 @@ func TCPListenOpen(hostPort string, timeout time.Duration) bool {
 	}
 	_ = conn.Close()
 	return true
+}
+
+// dialableHostPort turns a listen address on every interface (0.0.0.0, ::, or
+// an empty host) into loopback. A sibling dashboard bound that way is reached
+// on this machine through 127.0.0.1; Windows refuses to dial 0.0.0.0.
+func dialableHostPort(hostPort string) string {
+	host, port, err := net.SplitHostPort(hostPort)
+	if err != nil {
+		return hostPort
+	}
+	switch strings.Trim(host, "[]") {
+	case "", "0.0.0.0", "::", "*":
+		return net.JoinHostPort("127.0.0.1", port)
+	}
+	return hostPort
 }
 
 // SpawnDetachedNode starts dogego node with DOGECOINCONF set (non-blocking).

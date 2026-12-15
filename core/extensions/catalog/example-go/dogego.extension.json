@@ -8,7 +8,7 @@
   "homepage": "https://github.com/dogego-org/dogego",
   "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/example-go",
   "dogego_min_version": "0.1.0",
-  "permissions": ["chain_read", "datadir_write", "rpc_register", "ui_panel"],
+  "permissions": ["chain_read", "rpc:read", "datadir_write", "rpc_register", "ui_panel"],
   "networks": ["mainnet", "testnet"],
   "icon": "icon.png",
   "ui": { "status_method": "info" },

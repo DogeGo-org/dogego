@@ -69,7 +69,7 @@ func peerShutdownURL(webui string) string {
 		return ""
 	}
 	if !strings.HasPrefix(webui, "http://") && !strings.HasPrefix(webui, "https://") {
-		webui = "http://" + webui
+		webui = "http://" + dialableHostPort(webui)
 	}
 	return strings.TrimSuffix(webui, "/") + "/api/control/shutdown"
 }

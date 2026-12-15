@@ -129,6 +129,8 @@ type Config struct {
 	RpcCookie bool
 	// RpcAllowIP is extra JSON-RPC client allowlist (Core -rpcallowip); loopback always allowed.
 	RpcAllowIP []string
+	// AllowRemoteExtensionInstall permits dogego_instextension* from non-loopback RPC clients.
+	AllowRemoteExtensionInstall bool
 	// RpcWhitelist restricts JSON-RPC methods when non-empty.
 	RpcWhitelist []string
 	// RpclimitPerMin / RpcAuthMaxFail optional JSON-RPC rate limits (see rpc/rpclimit.go).
@@ -208,8 +210,16 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if !cfg.EffectiveFile.DNSSeedLookupEnabled() {
 		p = chain.WithoutDNSSeeds(p)
-	} else if len(cfg.EffectiveFile.DNSSeeds) > 0 {
-		p = chain.WithDNSSeeds(p, cfg.EffectiveFile.DNSSeeds)
+	} else {
+		// Built-in seeds the operator switched off go first, then their own
+		// seeds are appended. A seed listed in both stays on.
+		p = chain.WithoutDNSSeedHosts(p, cfg.EffectiveFile.DNSSeedDisabled)
+		if len(cfg.EffectiveFile.DNSSeeds) > 0 {
+			p = chain.WithDNSSeeds(p, cfg.EffectiveFile.DNSSeeds)
+		}
+	}
+	if !cfg.EffectiveFile.FixedSeedsEnabled() {
+		p = chain.WithoutFixedPeers(p)
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return err
@@ -3363,12 +3373,13 @@ func Run(ctx context.Context, cfg Config) error {
 			}
 		}
 		paths := &rpc.DataPaths{
-			BaseDataDir:  baseDataAbs,
-			ChainDataDir: chainDataAbs,
-			ChainName:    chainName,
-			MaxTipAgeSec: chain.EffectiveMaxTipAge(cfg.MaxTipAge),
-			HeaderAux:    auxJ,
-			Utxo:         utxoCache,
+			BaseDataDir:                 baseDataAbs,
+			ChainDataDir:                chainDataAbs,
+			ChainName:                   chainName,
+			AllowRemoteExtensionInstall: cfg.AllowRemoteExtensionInstall,
+			MaxTipAgeSec:                chain.EffectiveMaxTipAge(cfg.MaxTipAge),
+			HeaderAux:                   auxJ,
+			Utxo:                        utxoCache,
 			SyncUtxo: func() error {
 				if blockStore != nil {
 					return blockStore.SyncUtxoCacheBounded(rpcSyncUtxoMaxBlocks)

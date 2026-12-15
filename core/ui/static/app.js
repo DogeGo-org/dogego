@@ -4977,7 +4977,9 @@
     const prerelease = s && s.dogego_update_prerelease === true;
     const direct = s && s.dogego_update_direct_available && s.dogego_update_download_url;
     const relHref = updateReleaseHref(s);
-    if (s && s.dogego_update_check_error) {
+    if (s && s.dogego_update_check_disabled === true) {
+      status.textContent = "Running " + (cur || "?") + ". Looking for new releases is switched off.";
+    } else if (s && s.dogego_update_check_error) {
       status.textContent = "Running " + (cur || "?") + ". Update check error: " + s.dogego_update_check_error;
     } else if (avail && latest) {
       status.textContent = "Running " + cur + ". Update available: " + (latestTag || latest) + (prerelease ? " (pre-release)" : "") + ".";
@@ -13415,6 +13417,24 @@
     }).join("");
   }
 
+  // The other network's address is where that node listens. Behind a proxy or a
+  // forwarded host port (DogeBox, a LAN name) the browser cannot open that
+  // address, but it can open the host it is already on with the other port.
+  // Two loopback names (localhost, 127.0.0.1) are left as they are.
+  function peerSwitchURL(url, loc) {
+    try {
+      const u = new URL(url, loc.href);
+      const here = String(loc.hostname || "").toLowerCase();
+      const loopback = (h) => h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+      const there = u.hostname.toLowerCase();
+      if (!here || there === here || (loopback(there) && loopback(here))) return u.href;
+      u.hostname = here;
+      return u.href;
+    } catch (_) {
+      return url;
+    }
+  }
+
   function bindNetSwitcherOnce() {
     const root = $("net-switcher");
     const btn = $("title-net");
@@ -13432,7 +13452,7 @@
       const item = e.target.closest(".net-switcher-item");
       if (!item) return;
       const url = item.getAttribute("data-url");
-      if (url) window.location.href = url;
+      if (url) window.location.href = peerSwitchURL(url, window.location);
     });
     document.addEventListener("click", () => {
       if (!netSwitcherOpen) return;
@@ -14812,6 +14832,8 @@
     if ($("st-rpc-allow")) {
       $("st-rpc-allow").value = Array.isArray(f.rpcallowip) ? f.rpcallowip.join("\n") : "";
     }
+    // List editors: update sources, DNS seeds, own peers, allowed RPC clients (settings_lists.js).
+    if (window.DogeGoSettingsLists) window.DogeGoSettingsLists.applyConfig(f);
     syncRPCAuthFields();
     if ($("st-webui-tls-local")) $("st-webui-tls-local").checked = !!f.webui_tls_local;
     if ($("st-rpc-tls-local")) $("st-rpc-tls-local").checked = !!f.rpc_tls_local;
@@ -15056,6 +15078,8 @@
     if (!isNaN(dgrMaxFrames) && dgrMaxFrames > 0) body.dogego_relay_cgnat.max_session_frames_per_sec = dgrMaxFrames;
     if (!isNaN(dgrMaxP2P) && dgrMaxP2P > 0) body.dogego_relay_cgnat.max_p2p_proxy_per_sec = dgrMaxP2P;
     if (!isNaN(dgrMaxReg) && dgrMaxReg > 0) body.dogego_relay_cgnat.max_register_per_min = dgrMaxReg;
+    // Throws when a list editor holds text that is not valid; the Save handler shows the message.
+    if (window.DogeGoSettingsLists) window.DogeGoSettingsLists.collect(body);
     return body;
   }
 
@@ -15123,6 +15147,7 @@
         syncNetworkPortHints(false);
       }
       renderSettingsRuntime(c.runtime);
+      if (window.DogeGoSettingsLists) window.DogeGoSettingsLists.applyRuntime(c.runtime);
       loadAutostartStatus();
       void loadTLSStatus();
     } catch (_) {}

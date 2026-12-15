@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	ManifestFileName   = "dogego.extension.json"
-	ManifestVersion    = 1
-	MaxManifestBytes   = 256 * 1024
-	MaxExtensionIDLen  = 64
+	ManifestFileName  = "dogego.extension.json"
+	ManifestVersion   = 1
+	MaxManifestBytes  = 256 * 1024
+	MaxExtensionIDLen = 64
 )
 
 var extensionIDPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){1,8}$`)
@@ -39,23 +39,23 @@ const (
 
 // Manifest is the dogego.extension.json v1 schema.
 type Manifest struct {
-	ManifestVersion int      `json:"manifest_version"`
-	ID              string   `json:"id"`
-	Name            string   `json:"name"`
-	Version         string   `json:"version"`
-	Author          string   `json:"author,omitempty"`
-	Description     string   `json:"description,omitempty"`
-	Homepage        string   `json:"homepage,omitempty"`
-	Repository      string   `json:"repository,omitempty"`
-	DogeGoMinVersion string  `json:"dogego_min_version,omitempty"`
-	Permissions     []string `json:"permissions,omitempty"`
-	Networks        []string `json:"networks,omitempty"`
-	Entry           Entry    `json:"entry"`
-	Capabilities    []string `json:"capabilities,omitempty"`
-	UI              ManifestUI `json:"ui,omitempty"`
-	RPC             []RPCMethod `json:"rpc,omitempty"`
-	Icon            string   `json:"icon,omitempty"`
-	DocsPath        string   `json:"docs_path,omitempty"`
+	ManifestVersion  int         `json:"manifest_version"`
+	ID               string      `json:"id"`
+	Name             string      `json:"name"`
+	Version          string      `json:"version"`
+	Author           string      `json:"author,omitempty"`
+	Description      string      `json:"description,omitempty"`
+	Homepage         string      `json:"homepage,omitempty"`
+	Repository       string      `json:"repository,omitempty"`
+	DogeGoMinVersion string      `json:"dogego_min_version,omitempty"`
+	Permissions      []string    `json:"permissions,omitempty"`
+	Networks         []string    `json:"networks,omitempty"`
+	Entry            Entry       `json:"entry"`
+	Capabilities     []string    `json:"capabilities,omitempty"`
+	UI               ManifestUI  `json:"ui,omitempty"`
+	RPC              []RPCMethod `json:"rpc,omitempty"`
+	Icon             string      `json:"icon,omitempty"`
+	DocsPath         string      `json:"docs_path,omitempty"`
 }
 
 // Entry points at the loadable module.
@@ -68,21 +68,27 @@ type Entry struct {
 }
 
 var allowedPermissions = map[string]struct{}{
-	"chain_read":     {},
-	"chain_index":    {},
-	"datadir_write":  {},
-	"p2p_extension":  {},
-	"rpc_register":   {},
-	"ui_panel":       {},
-	"wallet_rpc":     {},
+	"chain_read":    {},
+	"chain_index":   {},
+	"datadir_write": {},
+	"p2p_extension": {},
+	"rpc_register":  {},
+	"ui_panel":      {},
+	"wallet_rpc":    {},
+	"rpc:read":      {},
+	"rpc:broadcast": {},
+	"rpc:wallet":    {},
+	"zmq:subscribe": {},
+	"net:outbound":  {},
+	"net:listen":    {},
 }
 
 var forbiddenPermissions = map[string]struct{}{
-	"wallet":         {},
-	"private_keys":   {},
-	"sign_message":   {},
+	"wallet":           {},
+	"private_keys":     {},
+	"sign_message":     {},
 	"sign_transaction": {},
-	"spend":          {},
+	"spend":            {},
 }
 
 func stripUTF8BOM(b []byte) []byte {
@@ -106,6 +112,9 @@ func LoadManifest(dir string) (Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return Manifest{}, fmt.Errorf("extension manifest json: %w", err)
+	}
+	if strings.TrimSpace(string(m.Entry.Type)) == "" {
+		m.Entry.Type = EntryWasm
 	}
 	if err := ValidateManifest(m); err != nil {
 		return Manifest{}, err
@@ -219,8 +228,24 @@ func (m Manifest) SupportsNetwork(network string) bool {
 }
 
 // HasPermission checks a declared permission.
+// rpc:read and chain_read are the same read capability.
+// rpc:wallet and wallet_rpc are the same wallet capability, and both stay off unless the manifest opts in.
 func (m Manifest) HasPermission(name string) bool {
 	name = strings.ToLower(strings.TrimSpace(name))
+	if m.hasPermissionExact(name) {
+		return true
+	}
+	switch name {
+	case "chain_read", "rpc:read":
+		return m.hasPermissionExact("chain_read") || m.hasPermissionExact("rpc:read")
+	case "wallet_rpc", "rpc:wallet":
+		return m.hasPermissionExact("wallet_rpc") || m.hasPermissionExact("rpc:wallet")
+	default:
+		return false
+	}
+}
+
+func (m Manifest) hasPermissionExact(name string) bool {
 	for _, p := range m.Permissions {
 		if strings.EqualFold(strings.TrimSpace(p), name) {
 			return true

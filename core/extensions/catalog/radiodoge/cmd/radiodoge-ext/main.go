@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 
 	"dogego/extensions/catalog/radiodoge"
+	"dogego/extensions/sdk"
 )
 
 const maxLineBytes = 4 << 20
@@ -36,6 +37,7 @@ var (
 )
 
 func main() {
+	sdk.MaybeStandalone()
 	go readStdinLoop()
 	for req := range rpcCh {
 		handle(req)
@@ -74,7 +76,10 @@ func readStdinLoop() {
 func handle(req rpcReq) {
 	switch req.Method {
 	case "dogego_on_enable":
-		dataDir := strings.TrimSpace(os.Getenv("DOGEGO_DATA_DIR"))
+		dataDir := strings.TrimSpace(os.Getenv("DOGEGO_EXT_DATA_DIR"))
+		if dataDir == "" {
+			dataDir = strings.TrimSpace(os.Getenv("DOGEGO_DATA_DIR"))
+		}
 		if meta := firstObject(req.Params); meta != nil {
 			if d, ok := meta["data_dir"].(string); ok && d != "" {
 				dataDir = d

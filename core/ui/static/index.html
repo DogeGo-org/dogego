@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preload" href="/app.css?v=accent2" as="style" />
-  <link rel="preload" href="/app.js?v=pqfee2" as="script" />
+  <link rel="preload" href="/app.js?v=lists1" as="script" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- display=block: never paint the ligature names ("search", "close") while the icon font loads. -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block" rel="stylesheet" />
@@ -2897,6 +2897,30 @@
               </div>
                 </div>
               </details>
+              <details class="ui-disclosure" id="st-seeds-group">
+                <summary><span class="material-icons-round disclosure-chevron" aria-hidden="true">expand_more</span> <span data-i18n="settingsLists.seedsTitle">Seeds and peers to connect to</span></summary>
+                <div class="ui-disclosure-body">
+                  <p class="field-hint" data-i18n="settingsLists.seedsIntro">A node needs a first address to find the Dogecoin network. DNS seeds answer with addresses of running nodes. DogeGo also ships a list of node addresses it can dial without DNS. You choose which of these this node uses, and you can add your own. Restart required.</p>
+                  <div class="switch"><span><span data-i18n="settingsLists.dnsLookupLabel">Use DNS seeds (dnsseed_lookup)</span>
+                    <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.dnsLookupHelp" data-help="Same as Dogecoin Core -dnsseed. On: DogeGo asks the seeds below for peer addresses. Off: no DNS seed is asked at all, built in or your own.">?</button></span><input type="checkbox" id="st-dnsseed-lookup" checked /></div>
+                  <div class="form-field list-editor-field">
+                    <label><span data-i18n="settingsLists.dnsSeedsLabel">DNS seeds (dnsseed)</span>
+                      <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.dnsSeedsHelp" data-help="Rows marked Built in ship with DogeGo for the network this node runs on. Switch one off and this node stops asking it. Rows you add are your own seeds: a hostname that answers with Dogecoin node addresses.">?</button></label>
+                    <div class="list-editor" id="st-dns-seeds"></div>
+                    <p class="field-hint" data-i18n="settingsLists.dnsSeedsHint">Built-in seeds can be switched off. Your own seeds can be edited or removed. A seed only suggests addresses: every block and transaction is still verified by this node.</p>
+                  </div>
+                  <div class="switch"><span><span data-i18n="settingsLists.fixedSeedsLabel">Use built-in node addresses (fixedseeds)</span>
+                    <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.fixedSeedsHelp" data-help="A list of node addresses that ships inside DogeGo, taken from Dogecoin Core. DogeGo dials them at start without waiting for DNS, so a node can connect even when DNS is blocked. Off: this node does not use that list.">?</button></span><input type="checkbox" id="st-fixedseeds" checked /></div>
+                  <p class="field-hint" id="st-fixedseeds-count"></p>
+                  <div class="form-field list-editor-field">
+                    <label><span data-i18n="settingsLists.addNodesLabel">Your own peers (addnode)</span>
+                      <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.addNodesHelp" data-help="Same as Dogecoin Core -addnode. Nodes this node keeps trying to stay connected to, written as host or host:port. Without a port the network default is used.">?</button></label>
+                    <div class="list-editor" id="st-addnodes"></div>
+                    <p class="field-hint" data-i18n="settingsLists.addNodesHint">Peers you name yourself, for example your other node. They are used next to the peers found through seeds.</p>
+                  </div>
+                  <p class="field-hint list-editor-warn" id="st-seeds-warn" hidden data-i18n="settingsLists.seedsWarn">Every seed source is off and no peer of your own is listed. After a restart this node may find nobody to connect to and stop syncing. Switch one source on or add a peer.</p>
+                </div>
+              </details>
               <details class="ui-disclosure">
                 <summary><span class="material-icons-round disclosure-chevron" aria-hidden="true">expand_more</span> Pair with another PC on your LAN</summary>
                 <div class="ui-disclosure-body">
@@ -3200,7 +3224,7 @@
             </div>
             <div class="subpanel settings-card" data-st-panel="updates" role="tabpanel" hidden>
               <h2 data-i18n="settings.updatesTitle">Software updates</h2>
-	<p class="field-hint" data-i18n="settings.updatesHint">Checks GitHub Releases on <a href="https://github.com/dogego-org/dogego/releases" target="_blank" rel="noopener noreferrer">dogego-org/dogego</a> (open source, no license). Nothing installs until you click Download or Install. Disable with <code>DOGEGO_NO_UPDATE_CHECK=1</code>. Full steps: Docs → UPGRADES.md.</p>
+              <p class="field-hint" data-i18n="settings.updatesHint">DogeGo looks for new releases in the GitHub repositories you list below. Nothing installs until you click Download or Install. Full steps: Docs → UPGRADES.md.</p>
               <p class="label" id="st-update-status" aria-live="polite">Checking update status…</p>
               <div class="settings-actions settings-update-actions" id="st-update-actions">
                 <button type="button" class="btn btn-ghost btn-sm" id="st-update-check">Check now</button>
@@ -3211,6 +3235,25 @@
                 <button type="button" class="btn btn-ghost btn-sm" id="st-update-dismiss" hidden>Dismiss notice</button>
               </div>
               <p class="field-hint" id="st-update-detail" aria-live="polite"></p>
+              <details class="ui-disclosure" open>
+                <summary><span class="material-icons-round disclosure-chevron" aria-hidden="true">expand_more</span> <span data-i18n="settingsLists.updateSourcesTitle">Where updates come from</span></summary>
+                <div class="ui-disclosure-body">
+                  <div class="switch"><span><span data-i18n="settingsLists.updateCheckLabel">Look for new releases (update_check)</span>
+                    <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.updateCheckHelp" data-help="On: DogeGo asks GitHub when it starts and once a day whether a newer release exists and shows a notice. Off: DogeGo never contacts GitHub for releases. You can still install a release by hand.">?</button></span><input type="checkbox" id="st-update-auto" checked /></div>
+                  <p class="field-hint" id="st-update-env-note" hidden data-i18n="settingsLists.updateEnvOff">DOGEGO_NO_UPDATE_CHECK is set in the environment of this process, so the check stays off whatever this switch says.</p>
+                  <div class="form-field list-editor-field">
+                    <label><span data-i18n="settingsLists.updateSourcesLabel">GitHub repositories (update_sources)</span>
+                      <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.updateSourcesHelp" data-help="Each row is a GitHub repository written as owner/name. DogeGo reads the releases of every repository that is switched on and offers the newest version it finds. The default is dogego-org/dogego.">?</button></label>
+                    <div class="list-editor" id="st-update-sources"></div>
+                    <p class="field-hint" data-i18n="settingsLists.updateSourcesHint">DogeGo offers the newest release found in the repositories that are switched on. Add, edit, switch off or remove rows as you like. With no row, DogeGo uses dogego-org/dogego.</p>
+                    <p class="field-hint list-editor-warn" id="st-update-sources-warn" hidden data-i18n="settingsLists.updateSourcesWarn">You added a repository that is not dogego-org/dogego. Install update downloads a program from it and runs it on this computer with your wallet and node data. The SHA256 check only proves the download matches what that repository published. Add only repositories you trust.</p>
+                    <div class="settings-actions settings-actions-inline">
+                      <button type="button" class="btn btn-ghost btn-sm" id="st-update-sources-reset"><span class="material-icons-round" aria-hidden="true">restart_alt</span> <span data-i18n="settingsLists.restoreDefault">Restore default</span></button>
+                    </div>
+                    <p class="field-hint" data-i18n="settingsLists.updateSaveHint">Press Save config to apply. Update settings take effect right away, without a restart.</p>
+                  </div>
+                </div>
+              </details>
               <p class="field-hint">Windows Setup installs: Download/Install fetch the new Setup, verify SHA256, then run it (Program Files is upgraded; chain data stays). Portable installs replace the binary and restart. Package installs (deb/rpm/dmg): use the new package from Releases. Force reinstall works for the same version when a matching asset exists.</p>
             </div>
             <div class="subpanel settings-card" data-st-panel="tools" role="tabpanel" hidden>
@@ -3327,9 +3370,13 @@
             </div>
             <div class="form-field"><label for="st-rpc-allow"><span data-i18n="field.rpcAllow.label">Allowed RPC clients (rpcallowip)</span>
               <button type="button" class="help-btn" tabindex="0" data-i18n-help="field.rpcAllow.help">?</button></label>
-              <textarea id="st-rpc-allow" rows="4" autocomplete="off" placeholder="192.168.1.80&#10;192.168.1.0/24"></textarea>
-              <p class="field-hint" data-i18n="field.rpcAllow.hint">Same as Dogecoin Core -rpcallowip. One IP or network per line. 127.0.0.1 is always allowed. Without a line here, every other computer is refused.</p>
+              <textarea id="st-rpc-allow" rows="4" autocomplete="off" placeholder="192.168.1.80&#10;192.168.1.0/24" hidden></textarea>
+              <div class="list-editor" id="st-rpc-allow-list"></div>
+              <p class="field-hint" data-i18n="settingsLists.rpcAllowHint">Same as Dogecoin Core -rpcallowip. Add one IP or network at a time, for example 192.168.1.80 or 192.168.1.0/24. 127.0.0.1 is always allowed. With an empty list, every other computer is refused.</p>
             </div>
+            <div class="switch"><span><span data-i18n="settingsLists.extRemoteLabel">Allow extension install from other computers (allow_remote_extension_install)</span>
+              <button type="button" class="help-btn" tabindex="0" data-i18n-help="settingsLists.extRemoteHelp" data-help="Off: only this computer can install extensions over JSON-RPC. On: computers in the allowed list above can install them too, with the RPC username and password. An extension is a program that runs on this machine, so turn this on only for computers you control.">?</button></span><input type="checkbox" id="st-ext-remote-install" /></div>
+            <p class="field-hint" id="st-ext-remote-note" data-i18n="settingsLists.extRemoteHint">Off by default. When on, a computer from the allowed list that knows the RPC username and password can install extensions on this node, and a ZIP or URL install from there must carry its SHA256. Installing on this computer does not need this switch. Restart required.</p>
                 </div>
               </details>
               <details class="ui-disclosure">
@@ -3681,4 +3728,5 @@
   <script defer src="/wallet_2fa.js?v=twofa1"></script>
   <script defer src="/wallet_tools.js?v=report2"></script>
   <script defer src="/section-help.js?v=sectionhelp2"></script>
-  <script defer src="/app.js?v=pqfee2"></script>
+  <script defer src="/settings_lists.js?v=lists1"></script>
+  <script defer src="/app.js?v=lists1"></script>

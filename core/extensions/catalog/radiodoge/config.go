@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"dogego/extensions/extconf"
 )
 
 const (
@@ -102,12 +104,6 @@ func (s *configStore) Update(fn func(*Config)) error {
 }
 
 func (s *configStore) saveLocked() error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	raw, err := json.MarshalIndent(s.cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(s.path, raw, 0o644)
+	// Keeps rpc_url / rpc_user / rpc_pass / zmq_url the user stored in this file.
+	return extconf.Save(s.path, s.cfg)
 }

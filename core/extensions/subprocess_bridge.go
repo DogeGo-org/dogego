@@ -237,7 +237,7 @@ func (b *subprocessBridge) execHostCall(method string, params []interface{}) (in
 	case "tip_height":
 		return b.host.TipHeight()
 	case "data_dir":
-		return b.host.DataDir(), nil
+		return b.host.ExtensionDataDir(b.manifest.ID)
 	case "extension_data_dir":
 		if len(params) < 1 {
 			return nil, fmt.Errorf("extension_data_dir: want [id]")
@@ -388,6 +388,15 @@ func (b *subprocessBridge) execHostCall(method string, params []interface{}) (in
 			args = append(args, raw)
 		}
 		return wh.CallWalletRPC(wmethod, args)
+	case "scoped_rpc":
+		if len(params) < 1 {
+			return nil, fmt.Errorf("scoped_rpc: want [method, ...args]")
+		}
+		rpcMethod, _ := params[0].(string)
+		if !AllowedScopedRPC(b.manifest, rpcMethod) {
+			return nil, fmt.Errorf("rpc method %q is not permitted", rpcMethod)
+		}
+		return callScopedRPC(b.host, rpcMethod, params[1:])
 	default:
 		return nil, fmt.Errorf("unknown host call %q", method)
 	}

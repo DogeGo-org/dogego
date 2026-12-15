@@ -53,6 +53,48 @@ func TestWithoutDNSSeeds(t *testing.T) {
 	}
 }
 
+func TestWithoutDNSSeedHostsDropsOnlyTheListed(t *testing.T) {
+	p, _ := ParamsFor(MainnetDogecoin)
+	before := len(p.DNSSeeds)
+	got := WithoutDNSSeedHosts(p, []string{" SEED.multidoge.org ", "seed.dogecoin.org:22556", "not-a-seed.example.org", ""})
+	if len(got.DNSSeeds) != before-2 {
+		t.Fatalf("want %d seeds, have %#v", before-2, got.DNSSeeds)
+	}
+	for _, h := range got.DNSSeeds {
+		if h == "seed.multidoge.org" || h == "seed.dogecoin.org" {
+			t.Fatalf("%s should be off: %#v", h, got.DNSSeeds)
+		}
+	}
+	if got.DNSSeeds[0] != "seed.dogego.org" {
+		t.Fatalf("order changed: %#v", got.DNSSeeds)
+	}
+	if len(p.DNSSeeds) != before {
+		t.Fatal("input params were modified")
+	}
+	// A seed the operator lists as their own is added back after the filter.
+	again := WithDNSSeeds(got, []string{"seed.dogecoin.org"})
+	if again.DNSSeeds[len(again.DNSSeeds)-1] != "seed.dogecoin.org" {
+		t.Fatalf("own seed missing: %#v", again.DNSSeeds)
+	}
+	if same := WithoutDNSSeedHosts(p, nil); len(same.DNSSeeds) != before {
+		t.Fatalf("empty list must change nothing: %#v", same.DNSSeeds)
+	}
+}
+
+func TestWithoutFixedPeers(t *testing.T) {
+	p, _ := ParamsFor(MainnetDogecoin)
+	if len(p.FixedPeers) == 0 {
+		t.Fatal("mainnet should carry fixed peers")
+	}
+	got := WithoutFixedPeers(p)
+	if len(got.FixedPeers) != 0 {
+		t.Fatalf("FixedPeers %#v", got.FixedPeers)
+	}
+	if len(got.DNSSeeds) != len(p.DNSSeeds) || len(p.FixedPeers) == 0 {
+		t.Fatal("DNS seeds and the input must stay as they were")
+	}
+}
+
 func TestMainnetDNSSeedsIncludeDogecoinOrg(t *testing.T) {
 	p, err := ParamsFor(MainnetDogecoin)
 	if err != nil {

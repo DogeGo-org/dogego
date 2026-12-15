@@ -82,6 +82,8 @@ These **select** or **tune** a hardcoded network; they do **not** redefine magic
 | `"dogego_relay_cgnat.relay_port"` / `listen` | DGR QUIC UDP (default **24433**) |
 | `"dnsseed"` | Extra DNS hostnames merged into `Params.DNSSeeds` (appended after `seed.dogego.org` and `seed.thedogego.org` on mainnet and `tseed.dogego.org` and `tseed.thedogego.org` on reboot testnet) |
 | `"dnsseed_lookup": false` | Skip built-in DNS discovery |
+| `"dnsseed_disabled"` | Built-in DNS seed hostnames to leave out (for example `["seed.dogecoin.org"]`). The others are still asked |
+| `"fixedseeds": false` | Do not dial the node addresses compiled into DogeGo. Use it only together with your own `"addnode"` / `"peer"` or working DNS seeds |
 | `"assumevalid"` | Override default assume-valid hash (`"0"` = verify all) |
 | `"checkpoints": false` | Disable checkpoint enforcement |
 | `"maxtipage"` | Stale tip threshold (seconds) |

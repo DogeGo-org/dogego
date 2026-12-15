@@ -112,6 +112,9 @@ type File struct {
 	RpcCookie bool `json:"rpc_cookie"`
 	// RpcAllowIP lists extra JSON-RPC client subnets (Core -rpcallowip); loopback is always allowed.
 	RpcAllowIP []string `json:"rpcallowip,omitempty"`
+	// AllowRemoteExtensionInstall lets a non-loopback RPC client install extensions.
+	// Leave this false. Loopback install stays available. Set DOGEGO_ALLOW_REMOTE_EXTENSION_INSTALL=1 for the same switch.
+	AllowRemoteExtensionInstall bool `json:"allow_remote_extension_install,omitempty"`
 	// RpcWhitelist limits JSON-RPC to these method names when non-empty (safe operator subset).
 	RpcWhitelist []string `json:"rpcwhitelist,omitempty"`
 	// RpclimitPerMin caps JSON-RPC POST requests per client IP per minute (0 = off).
@@ -151,6 +154,15 @@ type File struct {
 	DNSSeeds []string `json:"dnsseed,omitempty"`
 	// DNSSeedLookup enables DNS seed queries (Core -dnsseed; default true when omitted).
 	DNSSeedLookup *bool `json:"dnsseed_lookup,omitempty"`
+	// DNSSeedDisabled lists built-in DNS seed hostnames this node skips.
+	DNSSeedDisabled []string `json:"dnsseed_disabled,omitempty"`
+	// FixedSeeds when false skips the built-in fallback peer addresses (default true when omitted).
+	FixedSeeds *bool `json:"fixedseeds,omitempty"`
+	// UpdateCheck when false turns the release check off (default true when omitted).
+	UpdateCheck *bool `json:"update_check,omitempty"`
+	// UpdateSources lists the GitHub repositories checked for releases.
+	// Empty means the default, dogego-org/dogego.
+	UpdateSources []UpdateSource `json:"update_sources,omitempty"`
 	// AnalyticsSidecar when false disables the embedded Pebble analytics updater in dogego node (CLI indexer remains available).
 	// Omit or true = enabled on full node runs.
 	AnalyticsSidecar *bool `json:"analytics_sidecar,omitempty"`
@@ -227,6 +239,24 @@ func (f File) DNSSeedLookupEnabled() bool {
 		return false
 	}
 	return true
+}
+
+// FixedSeedsEnabled reports whether the built-in fallback peer addresses are used (default on).
+func (f File) FixedSeedsEnabled() bool {
+	return f.FixedSeeds == nil || *f.FixedSeeds
+}
+
+// UpdateCheckEnabled reports whether DogeGo looks for new releases (default on).
+func (f File) UpdateCheckEnabled() bool {
+	return f.UpdateCheck == nil || *f.UpdateCheck
+}
+
+// UpdateSource is one GitHub repository checked for DogeGo releases.
+type UpdateSource struct {
+	// Repo is owner/name, for example dogego-org/dogego.
+	Repo string `json:"repo"`
+	// Enabled false keeps the entry in the list without checking it.
+	Enabled bool `json:"enabled"`
 }
 
 // EmbeddedAnalyticsEnabled reports whether node/spvnode should run the background analytics sidecar.

@@ -1803,6 +1803,16 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 				"tx_index_embed_tx":          out.EffectiveTxIndexEmbedTx(),
 				"p2p_subversion":             chain.BuildSubVersion(out.EffectiveUAComment()),
 				"dual_instance":              settingsDualInstance(out.DataDir),
+				"update_source_default":      "dogego-org/dogego",
+				"update_check_env_off":       version.UpdateCheckEnvDisabled(),
+			}
+			// Built-in seeds for the running network, so Settings can list
+			// them and let the operator switch each one off.
+			if nid, err := chain.ParseNetwork(settingsLiveNetwork(cfg)); err == nil {
+				if p, err := chain.ParamsFor(nid); err == nil {
+					runtime["dns_seeds_builtin"] = append([]string{}, p.DNSSeeds...)
+					runtime["fixed_seed_count"] = len(p.FixedPeers)
+				}
 			}
 			if cfg.MemoryBudget != nil {
 				mb := cfg.MemoryBudget()
@@ -1868,6 +1878,12 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 				return
 			}
 			autostartWarn := applyAutostart(persisted.AutoFile, persisted.AutoPath)
+			// Update settings apply right away. A release cached from a
+			// repository that is no longer checked is dropped before the recheck.
+			if f.ApplyUpdateSettings() && cfg.UpdateChecker != nil {
+				cfg.UpdateChecker.ForgetLatest()
+				go cfg.UpdateChecker.RefreshNow(context.Background())
+			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			out := map[string]any{"ok": true, "saved_to": persisted.SavedTo, "restart_required": true}
 			if tipWarn != "" {

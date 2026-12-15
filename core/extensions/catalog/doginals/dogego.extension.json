@@ -8,7 +8,7 @@
   "homepage": "https://github.com/dogego-org/dogego",
   "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/doginals",
   "dogego_min_version": "0.1.0",
-  "permissions": ["chain_read", "chain_index", "datadir_write", "rpc_register", "p2p_extension", "ui_panel", "wallet_rpc"],
+  "permissions": ["chain_read", "rpc:read", "rpc:broadcast", "zmq:subscribe", "chain_index", "datadir_write", "rpc_register", "p2p_extension", "net:outbound", "ui_panel", "wallet_rpc"],
   "networks": ["mainnet", "testnet"],
   "icon": "icon.png",
   "docs_path": "extensions/catalog/doginals/docs/USER_GUIDE.md",

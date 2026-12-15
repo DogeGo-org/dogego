@@ -126,19 +126,37 @@ func defaultBuildCommand() string {
 	return "cd core && go build -o dogego ./cmd/dogego"
 }
 
-// UpdateCheckDisabled reports whether release checks are turned off (DOGEGO_NO_UPDATE_CHECK=1).
-func UpdateCheckDisabled() bool {
+// UpdateCheckEnvDisabled reports whether DOGEGO_NO_UPDATE_CHECK turns the check off.
+// The environment wins over the config file.
+func UpdateCheckEnvDisabled() bool {
 	v := strings.TrimSpace(os.Getenv("DOGEGO_NO_UPDATE_CHECK"))
 	return v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
 }
 
+// UpdateCheckDisabled reports whether release checks are turned off, either by
+// DOGEGO_NO_UPDATE_CHECK=1 or by update_check false in the config file.
+func UpdateCheckDisabled() bool {
+	if UpdateCheckEnvDisabled() {
+		return true
+	}
+	updateConfMu.RLock()
+	defer updateConfMu.RUnlock()
+	return operatorCheckOff
+}
+
 // Start loads cached state, checks once, then rechecks every 24h until ctx ends.
+// The timer keeps running while the check is switched off, so turning it back
+// on in Settings takes effect without a restart.
 func (c *UpdateChecker) Start(ctx context.Context) {
-	if c == nil || UpdateCheckDisabled() {
+	if c == nil {
 		return
 	}
 	c.started.Do(func() {
 		c.loadState()
+		if src := c.Status().Source; src != "" && !updateSourceChecked(src) {
+			// The cached release came from a repository that is no longer checked.
+			c.ForgetLatest()
+		}
 		c.refresh(context.Background())
 		go func() {
 			t := time.NewTicker(updateCheckInterval)
@@ -161,6 +179,23 @@ func (c *UpdateChecker) RefreshNow(ctx context.Context) {
 		return
 	}
 	c.refresh(ctx)
+}
+
+// ForgetLatest drops the last release seen. It is called when the operator
+// changes the update sources, so a release from a repository that is no longer
+// checked cannot be offered or installed.
+func (c *UpdateChecker) ForgetLatest() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.status = UpdateStatus{
+		CurrentVersion: Display(),
+		BuildCommand:   defaultBuildCommand(),
+	}
+	c.lastNotifiedVersion = ""
+	_ = c.saveStateLocked()
 }
 
 // Status returns a copy of the latest update check snapshot.
@@ -216,6 +251,11 @@ func (c *UpdateChecker) PrintNotice(w io.Writer) {
 // SummaryFields returns JSON-friendly fields for /api/summary.
 func (c *UpdateChecker) SummaryFields() map[string]any {
 	st := c.Status()
+	if UpdateCheckDisabled() {
+		// The operator switched the check off: keep the cached release for
+		// reference and stop announcing it.
+		st.Available = false
+	}
 	out := map[string]any{
 		"dogego_update_available":        st.Available,
 		"dogego_update_installable":      st.Installable,
@@ -259,6 +299,8 @@ func (c *UpdateChecker) SummaryFields() map[string]any {
 	if len(st.SourcesChecked) > 0 {
 		out["dogego_update_sources_checked"] = st.SourcesChecked
 	}
+	out["dogego_update_check_disabled"] = UpdateCheckDisabled()
+	out["dogego_update_sources"] = UpdateSourceLabels()
 	out["dogego_update_via_setup"] = InstalledBySetup()
 	return out
 }
@@ -408,7 +450,14 @@ func fetchLatestRelease(ctx context.Context, client *http.Client) (releaseCandid
 	var best releaseCandidate
 	var sources []string
 	var lastErr error
-	for _, src := range selectReleaseSources(ctx, client, enabledUpdateSources()) {
+	enabled, custom := enabledUpdateSources()
+	if !custom {
+		enabled = selectReleaseSources(ctx, client, enabled)
+	}
+	if len(enabled) == 0 {
+		return releaseCandidate{}, nil, fmt.Errorf("no update source is switched on (Settings, Updates)")
+	}
+	for _, src := range enabled {
 		label := src.Owner + "/" + src.Repo
 		sources = append(sources, label)
 		rel, err := fetchGitHubBestRelease(ctx, client, src.Owner, src.Repo)

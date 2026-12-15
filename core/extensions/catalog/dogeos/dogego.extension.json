@@ -8,7 +8,7 @@
   "homepage": "https://docs.dogeos.com/en/developers",
   "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/dogeos",
   "dogego_min_version": "0.1.0",
-  "permissions": ["datadir_write", "rpc_register", "ui_panel"],
+  "permissions": ["datadir_write", "rpc_register", "net:outbound", "ui_panel"],
   "networks": ["mainnet", "testnet"],
   "icon": "icon.png",
   "docs_path": "extensions/catalog/dogeos/docs/USER_GUIDE.md",

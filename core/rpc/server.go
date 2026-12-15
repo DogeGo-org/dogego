@@ -23,8 +23,8 @@ import (
 	"dogego/pow"
 	"dogego/store"
 	"dogego/wallet"
-	"dogego/wallet/twofa"
 	"dogego/wallet/corewallet"
+	"dogego/wallet/twofa"
 )
 
 // resolveGetBlockHeader parses getblockheader params (same rules as RPC): empty = chainActive tip, else height or hash string.
@@ -157,6 +157,8 @@ type DataPaths struct {
 	ChainDataDir string
 	// ChainName is the RPC chain id ("main", "test", "regtest") used for mainnet wallet policy.
 	ChainName string
+	// AllowRemoteExtensionInstall permits extension install methods from non-loopback clients.
+	AllowRemoteExtensionInstall bool
 	// FeeFilter, when set, returns the last inbound P2P feefilter rate (koinu per kB, BIP133-style wire integer).
 	FeeFilter func() uint64
 	// Uptime returns whole seconds since the node process started (for uptime RPC).
@@ -577,6 +579,14 @@ func HandlerCore(chainName string, j HeaderJournal, pool *mempool.Pool, paths *D
 					}
 					continue
 				}
+				if err := extensionInstallGuard(r, paths, sub.Method, sub.Params); err != nil {
+					out[i] = map[string]interface{}{
+						"jsonrpc": "1.0",
+						"id":      sub.ID,
+						"error":   map[string]interface{}{"code": -32600, "message": err.Error()},
+					}
+					continue
+				}
 				out[i] = dispatchRequest(chainName, j, pool, paths, blocks, txIndex, relayTx, allowUnverifiedMempool, sub.Method, sub.Params, sub.ID)
 			}
 			_ = json.NewEncoder(w).Encode(out)
@@ -590,6 +600,14 @@ func HandlerCore(chainName string, j HeaderJournal, pool *mempool.Pool, paths *D
 		}
 		if err := json.Unmarshal(body, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := extensionInstallGuard(r, paths, req.Method, req.Params); err != nil {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"jsonrpc": "1.0",
+				"id":      req.ID,
+				"error":   map[string]interface{}{"code": -32600, "message": err.Error()},
+			})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(dispatchRequest(chainName, j, pool, paths, blocks, txIndex, relayTx, allowUnverifiedMempool, req.Method, req.Params, req.ID))

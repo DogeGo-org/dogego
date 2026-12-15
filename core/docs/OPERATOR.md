@@ -27,7 +27,7 @@ DogeGo uses **native storage only** - it does not read Dogecoin Core `blocks/` o
 | Topic | Guidance |
 |--------|----------|
 | Network | `"network": "mainnet"` (or `-network mainnet`). Inbound P2P **22556** (override with `"port"`), JSON-RPC **22555**, magic `c0 c0 c0 c0`. |
-| Discovery | DNS seeds **`seed.dogego.org` and `seed.thedogego.org` first**, then `seed.multidoge.org`, `seed2.multidoge.org`, `seed.dogecoin.org`, plus fixed seeds from Core `chainparamsseeds.h`. If DNS lookup fails (common on some networks), DogeGo continues with fixed seeds only. CLI **`-dnsseed=0`** or `"dnsseed_lookup": false` skips DNS entirely (Core `-dnsseed`). |
+| Discovery | DNS seeds **`seed.dogego.org` and `seed.thedogego.org` first**, then `seed.multidoge.org`, `seed2.multidoge.org`, `seed.dogecoin.org`, plus fixed seeds from Core `chainparamsseeds.h`. If DNS lookup fails (common on some networks), DogeGo continues with fixed seeds only. CLI **`-dnsseed=0`** or `"dnsseed_lookup": false` skips DNS entirely (Core `-dnsseed`). Settings → P2P → **Seeds and peers to connect to** edits all of this: switch single built-in seeds off (`"dnsseed_disabled"`), add your own (`"dnsseed"`), switch the built-in node addresses off (`"fixedseeds": false`), and keep a list of your own peers (`"addnode"`). Changes apply at the next start. |
 | Wallet | Built-in `wallet.json` under `mainnet/` (BIP44 `m/44'/3'/…`, same as Core). Use `-nowallet` to disable. |
 | Sync | Full node needs `rawblocks/` + optional tx index; wallet balances use the in-memory **UTXO cache** (`rescan` calls `SyncUtxo`). |
 
@@ -94,6 +94,7 @@ Default node builds use `CGO_ENABLED=0` and run on all three.
 - macOS system tray and the single-instance lock use AppKit, so those builds need CGO. A `CGO_ENABLED=0` macOS binary still runs the node and dashboard, without a tray.
 - Raccoon-G (`RCG4`) needs `CGO_ENABLED=1` and `-tags raccoon_g` plus libgmp and libmpfr. Falcon and Dilithium, used for the default post-quantum send, stay pure Go. Falcon is classic compressed Falcon-512, the encoding the explorer checks. See [PQ_CARRIER.md](PQ_CARRIER.md).
 - Auto `process_ram_mb` reads host RAM on Windows, Linux, and macOS. On macOS the memory governor uses the Go runtime's accounted memory. True resident size needs libproc, which the default CGO-off build does not link.
+- Dual mainnet + testnet uses two dashboards: mainnet on port **2013** and testnet on port **2014**. With the default `localhost` dashboard both stay on `localhost`. When the dashboard listens on another address (a LAN or container address, `0.0.0.0`, a DogeBox pup), testnet uses that same address with port 2014, so forward or expose **2014** next to 2013. The network badge at the top of the dashboard opens the other network on the host name your browser is already using.
 - Dual mainnet + testnet drops `addnode` entries whose port is the other network's default (22556 vs 44556). The two processes are separate OS processes. They share one machine RAM budget through `dogego_membudget.json` in the data folder. A stopped process drops out as soon as it exits (a hung one after about a minute), and the one still running can use the spare. An explicit `process_ram_mb` is still the ceiling you asked for, and it is lowered when the live processes together would pass the machine budget. It is never lowered under what a process needs to keep working: the memory it cannot spill to disk (everything except the coin cache and block bodies waiting to be written; for example the Pebble block cache and GPU mining buffers) plus a quarter of working room. On an 8 GB machine two nodes can therefore use more than the 35% budget together. The log then says the process is `held above its share`.
 
 ### Using mined coins
@@ -448,7 +449,8 @@ DogeGo checks [GitHub Releases on dogego-org/dogego](https://github.com/dogego-o
 | Settings → Software updates | Check now / download / install / force / dismiss |
 | System tray | Check / download / install / dismiss (desktop builds) |
 | OS notification | Once per new version (Windows balloon, macOS Notification Center, Linux `notify-send`) |
-| Disable checks | `DOGEGO_NO_UPDATE_CHECK=1` (or `true` / `yes`) |
+| Disable checks | Settings → Software updates → switch, or `"update_check": false`, or `DOGEGO_NO_UPDATE_CHECK=1` (or `true` / `yes`; the environment variable wins) |
+| Where updates come from | Settings → Software updates → list of GitHub repositories, or `"update_sources": [{"repo": "owner/name", "enabled": true}]` (up to 8). An empty list means `dogego-org/dogego`. The newest release across the switched-on repositories is offered. Applied without a restart. Only add a repository you trust: its release is what **Install update** runs. `dogego version -check` on the command line always asks `dogego-org/dogego` |
 
 Nothing installs until you click. There is no silent background Setup run on detect.
 
@@ -462,7 +464,7 @@ Nothing installs until you click. There is no silent background Setup run on det
 
 Use **Settings → Services → Restart node** for config-only restarts without upgrading.
 
-**Publishing releases:** push a tag `v*` (for example `v0.1.1-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
+**Publishing releases:** push a tag `v*` (for example `v0.1.2-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
 
 After any upgrade, hard-refresh the browser (**Ctrl+Shift+R**) so the dashboard loads new static assets.
 

@@ -6,7 +6,6 @@ package extensions
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,9 +15,28 @@ import (
 	"testing"
 )
 
+// sandboxedExtDir is a fresh extension folder for a test. The path is
+// resolved because macOS temp folders sit behind a symlink.
+func sandboxedExtDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	t.Cleanup(func() { _ = RemoveSandboxProfile(dir) })
+	return dir
+}
+
+func skipWithoutLandlock(t *testing.T, err error) {
+	t.Helper()
+	if err != nil && strings.Contains(err.Error(), "landlock unavailable") {
+		t.Skip("this kernel has no Landlock, so DogeGo refuses to start extensions here")
+	}
+}
+
 func TestSubprocessExtensionPing(t *testing.T) {
 	bin := buildHelloTestBinary(t)
-	dir := t.TempDir()
+	dir := sandboxedExtDir(t)
 	man := Manifest{
 		ID: "test.hello", Name: "test", Version: "0.0.1",
 		Permissions: []string{"rpc_register", "datadir_write"},
@@ -40,6 +58,7 @@ func TestSubprocessExtensionPing(t *testing.T) {
 	}
 	host := &testHost{dir: dir, id: man.ID}
 	if err := ext.OnEnable(context.Background(), host); err != nil {
+		skipWithoutLandlock(t, err)
 		t.Fatal(err)
 	}
 	defer ext.OnDisable()
@@ -54,14 +73,14 @@ func TestSubprocessExtensionPing(t *testing.T) {
 
 func TestSubprocessExtensionHelloWorld(t *testing.T) {
 	bin := buildHelloTestBinary(t)
-	dir := t.TempDir()
+	dir := sandboxedExtDir(t)
 	man := Manifest{
 		ID: "test.hello", Name: "test", Version: "0.2.0",
 		Permissions: []string{"rpc_register", "datadir_write", "ui_panel", "chain_read"},
 		Entry:       Entry{Type: EntrySubprocess, Binary: filepath.Base(bin)},
 		RPC: []RPCMethod{
 			{Name: "info", Help: "info"},
-			{Name: "greet", Help: "greet"},
+			{Name: "ping", Help: "ping"},
 			{Name: "chain_tip", Help: "chain tip"},
 		},
 	}
@@ -76,17 +95,17 @@ func TestSubprocessExtensionHelloWorld(t *testing.T) {
 	}
 	host := &testHost{dir: dir, id: man.ID, tip: 12345}
 	if err := ext.OnEnable(context.Background(), host); err != nil {
+		skipWithoutLandlock(t, err)
 		t.Fatal(err)
 	}
 	defer ext.OnDisable()
 
-	greetRaw, _ := json.Marshal("Doge")
-	out, err := ext.HandleRPC("greet", []json.RawMessage{greetRaw}, host)
+	out, err := ext.HandleRPC("ping", nil, host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(fmt.Sprint(out), "Doge") {
-		t.Fatalf("greet %#v", out)
+	if fmt.Sprint(out) != "pong" {
+		t.Fatalf("ping %#v", out)
 	}
 
 	info, err := ext.HandleRPC("info", nil, host)
@@ -110,15 +129,22 @@ func TestSubprocessExtensionHelloWorld(t *testing.T) {
 
 func buildHelloTestBinary(t *testing.T) string {
 	t.Helper()
-	src := filepath.Join("..", "docs", "extensions", "example", "hello", "main.go")
-	if _, err := os.Stat(src); err != nil {
-		t.Skip("hello example source missing")
+	if _, err := os.Stat(filepath.Join("catalog", "example-go", "hello", "main.go")); err != nil {
+		t.Fatalf("hello example source missing: %v", err)
 	}
 	out := filepath.Join(t.TempDir(), "hello-ext")
 	if runtime.GOOS == "windows" {
 		out += ".exe"
 	}
-	cmd := exec.Command("go", "build", "-o", out, src)
+	cmd := exec.Command("go", "build", "-o", out, "./catalog/example-go/hello")
+	env := make([]string, 0, len(os.Environ())+1)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "CGO_ENABLED=") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	cmd.Env = append(env, "CGO_ENABLED=0")
 	if out2, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build hello: %v %s", err, out2)
 	}
@@ -131,12 +157,12 @@ type testHost struct {
 	tip int64
 }
 
-func (h *testHost) Network() string                            { return "testnet" }
-func (h *testHost) TipHeight() (int64, error)                  { return h.tip, nil }
-func (h *testHost) GetRawBlockByHeight(int64) ([]byte, error)  { return nil, nil }
-func (h *testHost) LookupTxHex(string) (string, int64, bool)   { return "", 0, false }
-func (h *testHost) BlockHashAtHeight(int64) (string, error)    { return "", nil }
+func (h *testHost) Network() string                                  { return "testnet" }
+func (h *testHost) TipHeight() (int64, error)                        { return h.tip, nil }
+func (h *testHost) GetRawBlockByHeight(int64) ([]byte, error)        { return nil, nil }
+func (h *testHost) LookupTxHex(string) (string, int64, bool)         { return "", 0, false }
+func (h *testHost) BlockHashAtHeight(int64) (string, error)          { return "", nil }
 func (h *testHost) ConfirmedTxInBlock(string, string) (uint32, bool) { return 0, false }
-func (h *testHost) DataDir() string                            { return h.dir }
-func (h *testHost) ExtensionDataDir(id string) (string, error) { return filepath.Join(h.dir, id), nil }
-func (h *testHost) Log(string)                                   {}
+func (h *testHost) DataDir() string                                  { return h.dir }
+func (h *testHost) ExtensionDataDir(id string) (string, error)       { return filepath.Join(h.dir, id), nil }
+func (h *testHost) Log(string)                                       {}

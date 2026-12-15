@@ -72,7 +72,7 @@
   },
   "demo": {
     "aria": "Aperçu interactif du tableau de bord DogeGo",
-    "updateBanner": "Mise à jour disponible - DogeGo <strong>0.1.1</strong> sur GitHub Releases",
+    "updateBanner": "Mise à jour disponible - DogeGo <strong>0.1.2</strong> sur GitHub Releases",
     "full": "complet",
     "mainnet": "mainnet",
     "english": "English",
@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> ou <code>./dogego node -network mainnet</code>",
     "step3Title": "Ouvrir le tableau de bord",
     "step3Body": "Navigateur sur <code>localhost:2013</code>. Le premier lancement ouvre l'assistant de configuration.",
-    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.1-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
+    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.2-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "En cours",
     "logAria": "Journal de démarrage du nœud",
     "lines": [
-      "DogeGo 0.1.1-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
+      "DogeGo 0.1.2-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  assistant de config au premier lancement",
       "JSON-RPC  http://127.0.0.1:22555/  (auth cookie si activée)",
@@ -916,7 +916,7 @@
   "footer": {
     "tagline": "Nœud Dogecoin complet bien plus rapide, écrit en Go et opéré depuis votre navigateur.",
     "uaLabel": "User-agent P2P",
-    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.1-beta(votre-note)/</code>",
+    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.2-beta(votre-note)/</code>",
     "productHeading": "Produit",
     "productFullnode": "Nœud complet",
     "productRoadmap": "Roadmap",
@@ -931,7 +931,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Ports et réseaux",
-    "copyright": "DogeGo v0.1.1-beta · Nœud Dogecoin · dogego.org",
+    "copyright": "DogeGo v0.1.2-beta · Nœud Dogecoin · dogego.org",
     "disclaimer": "Les règles mainnet suivent Dogecoin Core (pas de forks de protocole). DogeGo Core est un code séparé, avec un stockage Go natif. Auto-certification facultative via l'onglet Docs (section Fonctions) / dogego cert live-soak.",
     "devDocs": "Documentation",
     "devCredits": "Remerciements"

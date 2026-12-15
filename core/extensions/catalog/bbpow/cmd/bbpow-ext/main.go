@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"dogego/extensions/catalog/bbpow"
+	"dogego/extensions/sdk"
 	"dogego/pow"
 )
 
@@ -32,6 +33,7 @@ type rpcReq struct {
 }
 
 func main() {
+	sdk.MaybeStandalone()
 	var (
 		mu       sync.Mutex
 		network  string
@@ -54,7 +56,7 @@ func main() {
 		switch req.Method {
 		case "dogego_on_enable":
 			network = envOr("DOGEGO_NETWORK", "testnet")
-			dataDir = envOr("DOGEGO_DATA_DIR", "")
+			dataDir = envOr("DOGEGO_EXT_DATA_DIR", envOr("DOGEGO_DATA_DIR", ""))
 			if len(req.Params) > 0 {
 				var meta struct {
 					Network string `json:"network"`
@@ -109,9 +111,9 @@ func main() {
 				"dual_difficulty": model.Snapshot(),
 				"compare_auxpow":  bbpow.CompareToAuxPoW(),
 				"ui": map[string]interface{}{
-					"panel_title":  "BBPoW (Bitcoin-backed research)",
-					"subtitle":     summary,
-					"layout":       "workspace",
+					"panel_title": "BBPoW (Bitcoin-backed research)",
+					"subtitle":    summary,
+					"layout":      "workspace",
 					"status_chips": []map[string]interface{}{
 						{"id": "mode", "label": "Mode", "value": "research", "tone": "warn", "icon": "science"},
 						{"id": "net", "label": "Network", "value": net, "tone": "neutral", "icon": "lan"},
@@ -203,11 +205,11 @@ func main() {
 				continue
 			}
 			writeOK(req.ID, map[string]interface{}{
-				"doge_block_hash":   strings.ToLower(strings.TrimSpace(hash)),
-				"commitment_hex":    hx,
-				"commitment_magic":  hexMagic(),
-				"embed_hint":        "Include this payload in a Bitcoin coinbase OP_RETURN (or scriptSig) when constructing a research BBPoW proof.",
-				"not_consensus":     true,
+				"doge_block_hash":  strings.ToLower(strings.TrimSpace(hash)),
+				"commitment_hex":   hx,
+				"commitment_magic": hexMagic(),
+				"embed_hint":       "Include this payload in a Bitcoin coinbase OP_RETURN (or scriptSig) when constructing a research BBPoW proof.",
+				"not_consensus":    true,
 			})
 		case "checkheader":
 			hx, err := firstStringParam(req.Params)

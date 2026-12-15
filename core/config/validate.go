@@ -200,6 +200,34 @@ func ValidateAndNormalize(f *File) error {
 		}
 		f.DNSSeeds[i] = h
 	}
+	f.DNSSeeds = dedupeHosts(f.DNSSeeds)
+	for i, h := range f.DNSSeedDisabled {
+		h = strings.ToLower(strings.TrimSpace(h))
+		if h == "" || strings.ContainsAny(h, " \t/\\") {
+			return fmt.Errorf("dnsseed_disabled[%d]: invalid hostname %q", i, h)
+		}
+		f.DNSSeedDisabled[i] = h
+	}
+	f.DNSSeedDisabled = dedupeHosts(f.DNSSeedDisabled)
+	if len(f.AddedNodes) > 0 {
+		nodes := make([]string, 0, len(f.AddedNodes))
+		for i, n := range f.AddedNodes {
+			n = strings.TrimSpace(n)
+			if n == "" {
+				continue
+			}
+			if strings.ContainsAny(n, " \t/\\") {
+				return fmt.Errorf("addnode[%d]: want host or host:port, got %q", i, n)
+			}
+			nodes = append(nodes, n)
+		}
+		f.AddedNodes = nodes
+	}
+	sources, err := NormalizeUpdateSources(f.UpdateSources)
+	if err != nil {
+		return err
+	}
+	f.UpdateSources = sources
 	f.CoreRPCAddr = strings.TrimSpace(f.CoreRPCAddr)
 	f.CoreRPCUser = strings.TrimSpace(f.CoreRPCUser)
 	f.CoreRPCPassword = strings.TrimSpace(f.CoreRPCPassword)

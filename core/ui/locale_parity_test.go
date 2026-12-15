@@ -48,6 +48,19 @@ func TestUICoreRunnerLocaleKeys(t *testing.T) {
 		"settings.squareCorners",
 		"settings.squareCornersHint",
 		"wizard.themeLabel",
+		"settingsLists.extRemoteLabel",
+		"settingsLists.extRemoteHint",
+		"settingsLists.updateSourcesTitle",
+		"settingsLists.updateCheckLabel",
+		"settingsLists.updateSourcesWarn",
+		"settingsLists.seedsTitle",
+		"settingsLists.dnsLookupLabel",
+		"settingsLists.fixedSeedsLabel",
+		"settingsLists.addNodesLabel",
+		"settingsLists.seedsWarn",
+		"settingsLists.chipBuiltin",
+		"settingsLists.errRepo",
+		"settingsLists.errDuplicate",
 	}
 	enKeys, err := uiLocaleKeyPaths(filepath.Join(locDir, "en.json"))
 	if err != nil {

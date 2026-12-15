@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"dogego/extensions/catalog/dogevm/metalapi"
+	"dogego/extensions/extconf"
 )
 
 const defaultPollSeconds = 20
@@ -75,16 +76,6 @@ func (s *configStore) Set(cfg Config) error {
 		cfg.PollSeconds = defaultPollSeconds
 	}
 	s.cfg = cfg
-	raw, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := s.path + ".tmp"
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
-	}
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	// Keeps rpc_url / rpc_user / rpc_pass / zmq_url the user stored in this file.
+	return extconf.Save(s.path, cfg)
 }

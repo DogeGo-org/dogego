@@ -10,9 +10,10 @@ Extension lifecycle: **browse catalog → install → enable → disable → uni
 |------|--------|
 | **No consensus fork** | Extensions run off-chain beside the full node |
 | **No direct key access** | Forbidden permissions: `wallet`, `private_keys`, `sign_message`, `sign_transaction`, `spend` |
-| **Allowlisted permissions** | `chain_read`, `chain_index`, `datadir_write`, `p2p_extension`, `rpc_register`, `ui_panel`, `wallet_rpc` (enforced at runtime via scoped host) |
-| **Install verify** | Every package must ship `dogego.extension.json` (schema v1); zip path traversal blocked; HTTPS-only remote installs |
-| **SHA256 optional** | Catalog entries may pin `sha256` of release zip |
+| **Allowlisted permissions** | `chain_read` / `rpc:read`, `rpc:broadcast`, `chain_index`, `datadir_write`, `p2p_extension`, `net:outbound`, `net:listen`, `zmq:subscribe`, `rpc_register`, `ui_panel`, `wallet_rpc` / `rpc:wallet` (off unless the manifest opts in) |
+| **Directory fence** | Every subprocess is limited to `extensions/<id>/` by Landlock (Linux), Seatbelt (macOS), or an AppContainer (Windows). Wasm preopens only `extensions/<id>/data` as `/`. An extension that cannot be fenced is not started. Windows details and the standalone launcher: [SUBPROCESS_PROTOCOL.md](../extensions/catalog/SUBPROCESS_PROTOCOL.md) |
+| **Install verify** | Every package must ship `dogego.extension.json` (schema v1). Zip entries with `..`, a leading slash, a drive letter, or a symlink are rejected. HTTPS-only remote installs |
+| **SHA256** | A downloaded zip is unpacked only after its SHA-256 matches. Loopback `dogego_instextensionzip` may omit it. Non-loopback install also requires `allow_remote_extension_install` (Settings → Advanced → JSON-RPC, off by default, applied at the next start) |
 | **Wallet via RPC** | With `wallet_rpc`, extensions call whitelisted wallet methods only. Unlock with `walletpassphrase` before sign/send. `dumpprivkey` stays forbidden |
 | **New address for an extension** | Any extension with `wallet_rpc` may ask the host for `provision_new_address` plus the wallet passphrase. DogeGo unlocks, creates one new address, writes the address book as that extension's name and id, and returns only that new key. Existing keys stay in DogeGo |
 | **Extension icons** | PNG in the extension package (`icon.png` or subfolder); served via `GET /api/extensions/icon?id=…` |
@@ -66,7 +67,7 @@ Cached under `<datadir>/extensions/catalog.cache.json` (6h TTL).
 | `dogego_enableextension "id"` | Enable (starts sandbox host) |
 | `dogego_disableextension "id"` | Disable |
 | `dogego_instextensionzip "path"` | Install from local zip |
-| `dogego_instextensionurl "url" ["sha256"]` | Install from HTTPS zip |
+| `dogego_instextensionurl "url" "sha256"` | Install from HTTPS zip. SHA-256 is required |
 | `dogego_instextension "id"` | Install from catalog entry |
 | `dogego_uninstextension "id" [remove_data]` | Uninstall non-builtin package |
 

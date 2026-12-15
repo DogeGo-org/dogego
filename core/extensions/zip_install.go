@@ -48,15 +48,18 @@ func (m *Manager) InstallZip(zipPath string) (InstalledRow, error) {
 		}
 		clean, err := sanitizeZipEntryRel(name)
 		if err != nil {
-			return InstalledRow{}, fmt.Errorf("zip path traversal: %q", f.Name)
+			return InstalledRow{}, fmt.Errorf("zip path traversal: %q: %w", f.Name, err)
+		}
+		if f.Mode()&os.ModeSymlink != 0 || f.Mode()&os.ModeIrregular != 0 {
+			return InstalledRow{}, fmt.Errorf("zip entry %q is a link or reparse point", f.Name)
 		}
 		// Never extract a zip "data/" tree over the operator's live extension database.
 		if clean == "data" || strings.HasPrefix(clean, "data"+string(filepath.Separator)) || strings.HasPrefix(clean, "data/") {
 			continue
 		}
-		dest := filepath.Join(tmpDir, clean)
-		if !strings.HasPrefix(dest, tmpDir+string(filepath.Separator)) && dest != tmpDir {
-			return InstalledRow{}, fmt.Errorf("zip path escape: %q", f.Name)
+		dest, err := SafeJoin(tmpDir, clean)
+		if err != nil {
+			return InstalledRow{}, fmt.Errorf("zip path escape: %q: %w", f.Name, err)
 		}
 		if f.FileInfo().IsDir() {
 			if err := os.MkdirAll(dest, 0o755); err != nil {

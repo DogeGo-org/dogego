@@ -22,10 +22,11 @@ func buildDualInstanceConfigs(base config.File, dataDir string) (mainnet, testne
 	if abs, resolveErr := config.ResolveDataDir(dataDir); resolveErr == nil && abs != "" {
 		dataDir = abs
 	}
+	mainWebUI, testWebUI := dualWebUIAddrs(base.WebUI)
 	mainnet = base
 	mainnet.DataDir = dataDir
 	mainnet.Network = "mainnet"
-	mainnet.WebUI = config.DualMainnetWebUI
+	mainnet.WebUI = mainWebUI
 	mainnet.Mine = false
 	mainnet.RPCAddr = config.DefaultRPCListenAddr("mainnet")
 	mainnet.AddedNodes = addNodesForNetwork(base.AddedNodes, "mainnet")
@@ -33,7 +34,7 @@ func buildDualInstanceConfigs(base config.File, dataDir string) (mainnet, testne
 	testnet = base
 	testnet.DataDir = dataDir
 	testnet.Network = "testnet"
-	testnet.WebUI = config.DualTestnetWebUI
+	testnet.WebUI = testWebUI
 	testnet.AddedNodes = addNodesForNetwork(base.AddedNodes, "testnet")
 	config.ApplyTestnetAutoMine(&testnet)
 	testnet.RPCAddr = config.DefaultRPCListenAddr("testnet")
@@ -54,6 +55,32 @@ func buildDualInstanceConfigs(base config.File, dataDir string) (mainnet, testne
 		},
 	}
 	return mainnet, testnet, instances, mainConfPath, testConfPath, nil
+}
+
+// dualWebUIAddrs returns the dashboard listen addresses of the two networks.
+// A loopback or empty base keeps the defaults (localhost:2013, localhost:2014).
+// A base bound to any other address (a container or LAN address, as on DogeBox,
+// or 0.0.0.0) keeps that host for both networks, so the testnet dashboard is
+// reachable the same way as the mainnet one. The ports stay 2013 and 2014.
+func dualWebUIAddrs(baseWebUI string) (mainnet, testnet string) {
+	mainnet, testnet = config.DualMainnetWebUI, config.DualTestnetWebUI
+	base := strings.TrimSpace(baseWebUI)
+	if base == "" || webUIHostIsLoopback(base) {
+		return mainnet, testnet
+	}
+	host := hostnameFromURLOrListen(base)
+	if host == "" {
+		return mainnet, testnet
+	}
+	_, mainPort, err := net.SplitHostPort(mainnet)
+	if err != nil {
+		return mainnet, testnet
+	}
+	_, testPort, err := net.SplitHostPort(testnet)
+	if err != nil {
+		return mainnet, testnet
+	}
+	return net.JoinHostPort(host, mainPort), net.JoinHostPort(host, testPort)
 }
 
 // addNodesForNetwork drops peers whose explicit port is the other network's

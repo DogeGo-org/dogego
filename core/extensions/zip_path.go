@@ -10,23 +10,23 @@ import (
 	"strings"
 )
 
-// sanitizeZipEntryRel normalizes a zip entry path relative to the package root.
-// PowerShell Compress-Archive sometimes stores sibling files as "../icon.png";
-// strip leading "../" / "..\" so those still land in the package root safely.
+// sanitizeZipEntryRel rejects zip entries that could escape the install directory.
+// A ".." segment, a leading slash, a Windows drive, or a NUL is refused.
 func sanitizeZipEntryRel(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	name = strings.ReplaceAll(name, `\`, "/")
-	name = strings.TrimPrefix(name, "/")
-	for strings.HasPrefix(name, "../") {
-		name = strings.TrimPrefix(name, "../")
-	}
-	name = strings.TrimPrefix(name, "./")
-	if name == "" || name == "." {
+	if name == "" || strings.ContainsRune(name, 0) {
 		return "", fmt.Errorf("empty zip entry path")
 	}
-	clean := filepath.Clean(filepath.FromSlash(name))
-	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("zip path traversal: %q", name)
+	if err := rejectUnsafeRel(name); err != nil {
+		return "", fmt.Errorf("zip path rejected: %w", err)
+	}
+	slash := strings.TrimPrefix(strings.ReplaceAll(name, `\`, "/"), "./")
+	if slash == "" || slash == "." {
+		return "", fmt.Errorf("empty zip entry path")
+	}
+	clean := filepath.Clean(filepath.FromSlash(slash))
+	if err := rejectUnsafeRel(clean); err != nil {
+		return "", fmt.Errorf("zip path rejected: %w", err)
 	}
 	if filepath.IsAbs(clean) {
 		return "", fmt.Errorf("zip path absolute: %q", name)

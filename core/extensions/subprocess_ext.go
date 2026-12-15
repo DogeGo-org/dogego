@@ -23,7 +23,7 @@ import (
 
 const (
 	subprocessMaxLineBytes = 4 << 20
-	subprocessRPCVersion  = 1
+	subprocessRPCVersion   = 1
 )
 
 // SubprocessExtension runs entry.binary with line-delimited JSON-RPC (sandboxed; no wallet).
@@ -112,9 +112,16 @@ func (s *SubprocessExtension) OnEnable(ctx context.Context, host Host) error {
 	}
 	killStaleSubprocess(dataDir)
 
-	cmd := childproc.HideWindow(exec.Command(bin))
-	cmd.Dir = s.extDir
-	cmd.Env = subprocessEnv(host, s.manifest.ID, dataDir)
+	cmd, err := SandboxCommand(s.extDir, dataDir, bin)
+	if err != nil {
+		return err
+	}
+	cmd = childproc.HideWindow(cmd)
+	cmd.Env = append(cmd.Env,
+		"DOGEGO_EXT_ID="+s.manifest.ID,
+		"DOGEGO_NETWORK="+host.Network(),
+		"DOGEGO_EXT_RPC="+strconvItoa(subprocessRPCVersion),
+	)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -361,39 +368,6 @@ func readSubprocessLine(r *bufio.Reader) ([]byte, error) {
 
 func bytesTrimSpace(b []byte) []byte {
 	return []byte(strings.TrimSpace(string(b)))
-}
-
-func subprocessEnv(host Host, id, dataDir string) []string {
-	base := []string{
-		"DOGEGO_EXT_ID=" + id,
-		"DOGEGO_EXT_RPC=" + strconvItoa(subprocessRPCVersion),
-	}
-	if host != nil {
-		base = append(base,
-			"DOGEGO_NETWORK="+host.Network(),
-			"DOGEGO_DATA_DIR="+dataDir,
-		)
-	}
-	// Inherit PATH only; strip wallet-like vars from parent env.
-	var out []string
-	out = append(out, base...)
-	for _, kv := range os.Environ() {
-		upper := strings.ToUpper(kv)
-		if strings.HasPrefix(upper, "DOGEGO_WALLET") ||
-			strings.HasPrefix(upper, "WALLET") ||
-			strings.Contains(upper, "PRIVATE_KEY") {
-			continue
-		}
-		if strings.HasPrefix(upper, "PATH=") ||
-			strings.HasPrefix(upper, "SYSTEMROOT=") ||
-			strings.HasPrefix(upper, "TEMP=") ||
-			strings.HasPrefix(upper, "TMP=") ||
-			strings.HasPrefix(upper, "HOME=") ||
-			strings.HasPrefix(upper, "USERPROFILE=") {
-			out = append(out, kv)
-		}
-	}
-	return out
 }
 
 func strconvItoa(n int) string {

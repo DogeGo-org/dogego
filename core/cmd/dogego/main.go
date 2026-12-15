@@ -29,6 +29,7 @@ import (
 	"dogego/consensus"
 	"dogego/desktop"
 	"dogego/diskspace"
+	"dogego/extensions"
 	"dogego/httptls"
 	"dogego/indexer"
 	"dogego/launch"
@@ -72,6 +73,8 @@ func main() {
 		runRegisterURLProtocol(os.Args[2:])
 	case "autostart":
 		runAutostart(os.Args[2:])
+	case "ext-sandbox":
+		os.Exit(extensions.RunExtSandbox(os.Args[2:]))
 	default:
 		// `dogego -datadir X` must behave like `dogego node -datadir X`. Treating leading
 		// dashes as usage opened a blocking Windows dialog and left a zombie process.
@@ -488,8 +491,12 @@ func runNodeMode(args []string, defaultNodeMode string) {
 			fmt.Fprintln(os.Stderr, "DogeGo: registered dogecoin:// handler for this user (node dashboard + dogecoin: links)")
 		}
 	}
+	// Release check on/off and the repositories to check come from the config
+	// file (Settings, Updates). The checker is created even when the check is
+	// off so switching it on in Settings works without a restart.
+	effectiveFile.ApplyUpdateSettings()
 	var updateChecker *version.UpdateChecker
-	if merged.DataDir != "" && !version.UpdateCheckDisabled() {
+	if merged.DataDir != "" {
 		updateChecker = version.NewUpdateChecker(merged.DataDir)
 		updateChecker.SetOnAvailable(func(st version.UpdateStatus) {
 			if desktop.InteractiveSession() {
@@ -679,43 +686,44 @@ func runNodeMode(args []string, defaultNodeMode string) {
 			LimitAncestorSizeKB:   merged.LimitAncestorSizeKB,
 			LimitDescendantSizeKB: merged.LimitDescendantSizeKB,
 		},
-		BlockMaxWeight:     merged.BlockMaxWeight,
-		NoTxIndex:          merged.NoTxIndex,
-		BlockStorageOpts:   merged.EffectiveBlockStorageOpts(),
-		TxIndexEmbedTx:     merged.EffectiveTxIndexEmbedTx(),
-		P2PConnectivity:    merged.P2PConnectivity,
-		Firewall:           merged.Firewall,
-		Upnp:               merged.Upnp,
-		ZmqPubHashBlock:    merged.ZmqPubHashBlock,
-		ZmqPubHashTx:       merged.ZmqPubHashTx,
-		ZmqPubRawBlock:     merged.ZmqPubRawBlock,
-		ZmqPubRawTx:        merged.ZmqPubRawTx,
-		MaxOutbound:        merged.MaxOutbound,
-		MaxInbound:         merged.MaxInbound,
-		BlockSyncWorkers:   merged.BlockSyncWorkers,
-		MaxOrphanTx:        merged.EffectiveMaxOrphanTx(),
-		MaxMempoolMB:       merged.MaxMempoolMB,
-		MempoolExpiryHours: merged.MempoolExpiryHours,
-		PersistMempool:     merged.PersistMempool,
-		ReindexChainstate:  *reindexChainstate,
-		AlertNotify:        merged.AlertNotify,
-		AssumeValid:        merged.AssumeValid,
-		CheckpointsEnabled: merged.CheckpointsEnabled(),
-		MaxTipAge:          merged.MaxTipAge,
-		RpcTLS:             httptls.Pair{CertFile: merged.RpcTLSCert, KeyFile: merged.RpcTLSKey},
-		WebUITLS:           httptls.Pair{CertFile: merged.WebUITLSCert, KeyFile: merged.WebUITLSKey},
-		RpcUser:            merged.RpcUser,
-		RpcPassword:        merged.RpcPassword,
-		RpcCookie:          merged.RpcCookie,
-		RpcAllowIP:         merged.RpcAllowIP,
-		RpcWhitelist:       merged.RpcWhitelist,
-		RpclimitPerMin:     merged.RpclimitPerMin,
-		RpcAuthMaxFail:     merged.RpcAuthMaxFail,
-		DogeGoRelayCGNAT:   merged.DogeGoRelayCGNAT,
-		CoreRPCAddr:        merged.CoreRPCAddr,
-		CoreRPCUser:        merged.CoreRPCUser,
-		CoreRPCPassword:    merged.CoreRPCPassword,
-		SignerCmd:          merged.SignerCmd,
+		BlockMaxWeight:              merged.BlockMaxWeight,
+		NoTxIndex:                   merged.NoTxIndex,
+		BlockStorageOpts:            merged.EffectiveBlockStorageOpts(),
+		TxIndexEmbedTx:              merged.EffectiveTxIndexEmbedTx(),
+		P2PConnectivity:             merged.P2PConnectivity,
+		Firewall:                    merged.Firewall,
+		Upnp:                        merged.Upnp,
+		ZmqPubHashBlock:             merged.ZmqPubHashBlock,
+		ZmqPubHashTx:                merged.ZmqPubHashTx,
+		ZmqPubRawBlock:              merged.ZmqPubRawBlock,
+		ZmqPubRawTx:                 merged.ZmqPubRawTx,
+		MaxOutbound:                 merged.MaxOutbound,
+		MaxInbound:                  merged.MaxInbound,
+		BlockSyncWorkers:            merged.BlockSyncWorkers,
+		MaxOrphanTx:                 merged.EffectiveMaxOrphanTx(),
+		MaxMempoolMB:                merged.MaxMempoolMB,
+		MempoolExpiryHours:          merged.MempoolExpiryHours,
+		PersistMempool:              merged.PersistMempool,
+		ReindexChainstate:           *reindexChainstate,
+		AlertNotify:                 merged.AlertNotify,
+		AssumeValid:                 merged.AssumeValid,
+		CheckpointsEnabled:          merged.CheckpointsEnabled(),
+		MaxTipAge:                   merged.MaxTipAge,
+		RpcTLS:                      httptls.Pair{CertFile: merged.RpcTLSCert, KeyFile: merged.RpcTLSKey},
+		WebUITLS:                    httptls.Pair{CertFile: merged.WebUITLSCert, KeyFile: merged.WebUITLSKey},
+		RpcUser:                     merged.RpcUser,
+		RpcPassword:                 merged.RpcPassword,
+		RpcCookie:                   merged.RpcCookie,
+		RpcAllowIP:                  merged.RpcAllowIP,
+		AllowRemoteExtensionInstall: merged.AllowRemoteExtensionInstall,
+		RpcWhitelist:                merged.RpcWhitelist,
+		RpclimitPerMin:              merged.RpclimitPerMin,
+		RpcAuthMaxFail:              merged.RpcAuthMaxFail,
+		DogeGoRelayCGNAT:            merged.DogeGoRelayCGNAT,
+		CoreRPCAddr:                 merged.CoreRPCAddr,
+		CoreRPCUser:                 merged.CoreRPCUser,
+		CoreRPCPassword:             merged.CoreRPCPassword,
+		SignerCmd:                   merged.SignerCmd,
 		OnWebUIReady: func() {
 			if merged.DataDir != "" {
 				launch.StartDualPeersOnce(merged.DataDir, merged.Network, trayOn)

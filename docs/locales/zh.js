@@ -72,7 +72,7 @@
   },
   "demo": {
     "aria": "DogeGo 仪表盘交互预览",
-    "updateBanner": "有可用更新 - GitHub Releases 上的 DogeGo <strong>0.1.1</strong>",
+    "updateBanner": "有可用更新 - GitHub Releases 上的 DogeGo <strong>0.1.2</strong>",
     "full": "full",
     "mainnet": "mainnet",
     "english": "English",
@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> 或 <code>./dogego node -network mainnet</code>",
     "step3Title": "打开仪表盘",
     "step3Body": "浏览器访问 <code>localhost:2013</code>。首次运行会打开设置向导。",
-    "note": "P2P user-agent 在网络上宣告 <code>/DogeGo:0.1.1-beta/</code>。不是 Shibetoshi，也不是 Dogecoin Core。",
+    "note": "P2P user-agent 在网络上宣告 <code>/DogeGo:0.1.2-beta/</code>。不是 Shibetoshi，也不是 Dogecoin Core。",
     "windowTitle": "dogego node",
     "running": "运行中",
     "logAria": "节点启动日志",
     "lines": [
-      "DogeGo 0.1.1-beta (1.14.9) · 更快的 Dogecoin 全节点",
+      "DogeGo 0.1.2-beta (1.14.9) · 更快的 Dogecoin 全节点",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  首次运行打开设置向导",
       "JSON-RPC  http://127.0.0.1:22555/  (启用时使用 cookie 认证)",
@@ -916,7 +916,7 @@
   "footer": {
     "tagline": "更快的 Dogecoin 全节点，用 Go 编写，从浏览器运维。",
     "uaLabel": "P2P user-agent",
-    "uaNote": "在网络上宣告为 DogeGo。不是 Shibetoshi，也不是 Dogecoin Core。可选注释：<code>/DogeGo:0.1.1-beta(你的备注)/</code>",
+    "uaNote": "在网络上宣告为 DogeGo。不是 Shibetoshi，也不是 Dogecoin Core。可选注释：<code>/DogeGo:0.1.2-beta(你的备注)/</code>",
     "productHeading": "产品",
     "productFullnode": "全节点",
     "productRoadmap": "Roadmap",
@@ -931,7 +931,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "端口与网络",
-    "copyright": "DogeGo v0.1.1-beta · Dogecoin 节点 · dogego.org",
+    "copyright": "DogeGo v0.1.2-beta · Dogecoin 节点 · dogego.org",
     "disclaimer": "主网规则遵循 Dogecoin Core（无协议分叉）。DogeGo Core 使用原生 Go 存储。可选自证在文档标签（功能）/ dogego cert live-soak。",
     "devDocs": "文档",
     "devCredits": "致谢"

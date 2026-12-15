@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"dogego/extensions/extconf"
 )
 
 const configFileName = "config.json"
@@ -81,14 +83,8 @@ func (s *configStore) Set(cfg Config) error {
 }
 
 func (s *configStore) saveLocked() error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(s.cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(s.path, b, 0o644)
+	// Keeps rpc_url / rpc_user / rpc_pass / zmq_url the user stored in this file.
+	return extconf.Save(s.path, s.cfg)
 }
 
 // EffectiveRPC returns custom RPC if set, else the selected network RPC.

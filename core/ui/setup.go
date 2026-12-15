@@ -218,9 +218,9 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 		if seed.NoTLS {
 			config.DisableLocalTLS(&f)
 		}
-		if !req.DualInstance {
-			f.WebUI = alignWebUIWithListen(listenAddr, f.WebUI)
-		}
+		// Both networks keep the host of a non-loopback listen address too
+		// (buildDualInstanceConfigs sets the two ports).
+		f.WebUI = alignWebUIWithListen(listenAddr, f.WebUI)
 		startNode := true
 		if req.StartNode != nil {
 			startNode = *req.StartNode

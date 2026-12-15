@@ -39,6 +39,7 @@ func addBrandingRoutes(mux *http.ServeMux) {
 	serveStaticFile(mux, "/wallet_passphrase.js", "static/wallet_passphrase.js", "application/javascript; charset=utf-8")
 	serveStaticFile(mux, "/wallet_2fa.js", "static/wallet_2fa.js", "application/javascript; charset=utf-8")
 	serveStaticFile(mux, "/wallet_tools.js", "static/wallet_tools.js", "application/javascript; charset=utf-8")
+	serveStaticFile(mux, "/settings_lists.js", "static/settings_lists.js", "application/javascript; charset=utf-8")
 	serveStaticFile(mux, "/qrcode.min.js", "static/qrcode.min.js", "application/javascript; charset=utf-8")
 	svgData, err := fs.ReadFile(static, "static/dogecoin.svg")
 	if err != nil {

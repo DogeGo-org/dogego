@@ -379,7 +379,7 @@
   }
 
   /** Matches core/version/version.go defaults when no GitHub release exists. */
-  var SITE_CLIENT_VERSION = "0.1.1";
+  var SITE_CLIENT_VERSION = "0.1.2";
   var SITE_CORE_BASE = "1.14.9";
   var SITE_CHANNEL = "beta";
 

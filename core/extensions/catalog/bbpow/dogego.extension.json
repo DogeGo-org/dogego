@@ -8,7 +8,7 @@
   "homepage": "https://github.com/dogego-org/dogego",
   "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/bbpow",
   "dogego_min_version": "0.1.0",
-  "permissions": ["chain_read", "chain_index", "datadir_write", "rpc_register", "ui_panel"],
+  "permissions": ["chain_read", "rpc:read", "zmq:subscribe", "chain_index", "datadir_write", "rpc_register", "net:outbound", "ui_panel"],
   "networks": ["testnet"],
   "icon": "icon.png",
   "docs_path": "extensions/catalog/bbpow/docs/USER_GUIDE.md",

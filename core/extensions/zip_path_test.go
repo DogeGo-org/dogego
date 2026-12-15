@@ -11,28 +11,18 @@ import (
 	"testing"
 )
 
-func TestSanitizeZipEntryRelStripsPowershellParent(t *testing.T) {
-	got, err := sanitizeZipEntryRel("../icon.png")
+func TestSanitizeZipEntryRelRejectsDotDot(t *testing.T) {
+	for _, name := range []string{"../icon.png", `..\icon.png`, "../../etc/passwd", "/etc/passwd", `C:\temp\x`, "foo/../../x"} {
+		if _, err := sanitizeZipEntryRel(name); err == nil {
+			t.Fatalf("accepted %q", name)
+		}
+	}
+	got, err := sanitizeZipEntryRel("icon.png")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != "icon.png" {
 		t.Fatalf("got %q", got)
-	}
-	got, err = sanitizeZipEntryRel(`..\icon.png`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "icon.png" {
-		t.Fatalf("got %q", got)
-	}
-	got, err = sanitizeZipEntryRel("../../etc/passwd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.FromSlash("etc/passwd")
-	if got != want {
-		t.Fatalf("got %q want %q", got, want)
 	}
 }
 

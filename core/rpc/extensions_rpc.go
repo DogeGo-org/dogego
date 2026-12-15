@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"os"
 	"strings"
 
 	"dogego/extensions"
@@ -31,6 +33,36 @@ type ExtensionsManager interface {
 	CatalogSources() []string
 	AddCatalogSource(url string) ([]string, error)
 	RemoveCatalogSource(url string) ([]string, error)
+}
+
+func extensionInstallGuard(r *http.Request, paths *DataPaths, method string, params []json.RawMessage) error {
+	switch method {
+	case "dogego_instextensionzip", "dogego_instextensionurl", "dogego_instextension":
+	default:
+		return nil
+	}
+	ip := clientIP(r)
+	remote := ip == nil || !ip.IsLoopback()
+	allowed := os.Getenv("DOGEGO_ALLOW_REMOTE_EXTENSION_INSTALL") == "1" || (paths != nil && paths.AllowRemoteExtensionInstall)
+	if remote && !allowed {
+		return fmt.Errorf("extension install is limited to loopback unless allow_remote_extension_install is set")
+	}
+	if remote && (method == "dogego_instextensionzip" || method == "dogego_instextensionurl") && !paramSHA256(params) {
+		return fmt.Errorf("sha256 required for non-loopback extension install")
+	}
+	return nil
+}
+
+func paramSHA256(params []json.RawMessage) bool {
+	if len(params) < 2 {
+		return false
+	}
+	var sha string
+	if json.Unmarshal(params[1], &sha) != nil {
+		return false
+	}
+	sha = strings.TrimSpace(sha)
+	return len(sha) == 64
 }
 
 func execExtensionsRPC(paths *DataPaths, method string, params []json.RawMessage) (interface{}, int, string) {
@@ -114,6 +146,17 @@ func execExtensionsRPC(paths *DataPaths, method string, params []json.RawMessage
 		var zipPath string
 		if err := json.Unmarshal(params[0], &zipPath); err != nil {
 			return nil, -1, "invalid zip path"
+		}
+		if len(params) > 1 {
+			var sha string
+			if err := json.Unmarshal(params[1], &sha); err != nil {
+				return nil, -1, "invalid sha256"
+			}
+			if strings.TrimSpace(sha) != "" {
+				if err := extensions.VerifyFileSHA256(strings.TrimSpace(zipPath), sha); err != nil {
+					return nil, -1, err.Error()
+				}
+			}
 		}
 		row, err := m.InstallZip(strings.TrimSpace(zipPath))
 		if err != nil {

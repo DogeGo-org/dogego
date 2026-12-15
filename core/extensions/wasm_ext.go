@@ -15,11 +15,12 @@ import (
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 const wasmMaxModuleBytes = 16 << 20
 
-// WasmExtension runs entry.wasm with export-per-RPC method (sandboxed; no WASI by default).
+// WasmExtension runs entry.wasm. WASI preopens only extensions/<id>/data as /.
 type WasmExtension struct {
 	manifest Manifest
 	extDir   string
@@ -112,12 +113,27 @@ func (w *WasmExtension) OnEnable(ctx context.Context, host Host) error {
 		_ = rt.Close(ctx)
 		return fmt.Errorf("wasm host module: %w", err)
 	}
+	dataDir, err := host.ExtensionDataDir(w.manifest.ID)
+	if err != nil {
+		_ = rt.Close(ctx)
+		return err
+	}
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		_ = rt.Close(ctx)
+		return err
+	}
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+		_ = rt.Close(ctx)
+		return fmt.Errorf("wasm wasi: %w", err)
+	}
 	compiled, err := rt.CompileModule(ctx, raw)
 	if err != nil {
 		_ = rt.Close(ctx)
 		return fmt.Errorf("wasm compile: %w", err)
 	}
-	mod, err := rt.InstantiateModule(ctx, compiled, wazero.NewModuleConfig().WithName(w.manifest.ID))
+	// One preopen: the extension data directory is the guest root. No other host path is mounted.
+	fs := wazero.NewFSConfig().WithDirMount(dataDir, "/")
+	mod, err := rt.InstantiateModule(ctx, compiled, wazero.NewModuleConfig().WithName(w.manifest.ID).WithFSConfig(fs))
 	if err != nil {
 		_ = rt.Close(ctx)
 		return fmt.Errorf("wasm instantiate: %w", err)

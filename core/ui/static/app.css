@@ -11290,3 +11290,154 @@ html[data-square] *::after {
   border: 3px solid var(--accent);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
+
+/* Settings list editor (settings_lists.js): update sources, DNS seeds, own peers, RPC clients. */
+.list-editor-field { max-width: 620px; }
+.field-hint + .list-editor-field { margin-top: 14px; }
+.list-editor {
+  max-width: 620px;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.list-editor-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--surface-2);
+  transition: background 0.15s ease;
+}
+.list-editor-row:hover { background: var(--surface-2); }
+.list-editor-row.is-off .list-editor-value {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.list-editor.is-disabled .list-editor-row.is-off .list-editor-value { text-decoration: none; }
+/* The editor sits inside .form-field, whose input rule would stretch the switch. */
+.list-editor .list-editor-row input.list-editor-toggle {
+  flex: 0 0 46px;
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+}
+.list-editor-toggle-gap { flex: 0 0 46px; }
+.list-editor-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--text);
+}
+.list-editor-chip {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.list-editor-chip.is-off {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+}
+.list-editor-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 68px;
+  justify-content: flex-end;
+}
+.list-editor-btn {
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--muted);
+  line-height: 1;
+}
+.list-editor-btn:hover:not(:disabled),
+.list-editor-btn:focus-visible { color: var(--text); background: var(--surface); }
+.list-editor-btn.list-editor-del:hover:not(:disabled),
+.list-editor-btn.list-editor-del:focus-visible { color: var(--red); }
+.list-editor-btn.list-editor-ok { color: var(--green); }
+.list-editor-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.list-editor-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  background: var(--surface-2);
+}
+.list-editor .list-editor-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+.list-editor .list-editor-input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.list-editor .list-editor-input:disabled { opacity: 0.55; cursor: not-allowed; }
+.list-editor-add-btn { flex: 0 0 auto; white-space: nowrap; border-color: var(--border); background: var(--surface); }
+.list-editor-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--surface-2);
+}
+.list-editor-error {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--red) 25%, transparent);
+}
+.list-editor-empty[hidden],
+.list-editor-error[hidden] { display: none; }
+.field-hint.list-editor-warn {
+  max-width: 620px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn-border);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--text);
+}
+.field-hint.list-editor-warn[hidden] { display: none; }
+@media (max-width: 560px) {
+  .list-editor-add { flex-wrap: wrap; }
+  .list-editor-add-btn { width: 100%; justify-content: center; }
+  .list-editor-chip { display: none; }
+}

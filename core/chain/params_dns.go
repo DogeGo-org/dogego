@@ -43,6 +43,41 @@ func WithDNSSeeds(p Params, extra []string) Params {
 	return out
 }
 
+// WithoutDNSSeedHosts returns a copy of p without the listed DNS seed hostnames.
+// The operator uses it to switch individual built-in seeds off.
+func WithoutDNSSeedHosts(p Params, disabled []string) Params {
+	if len(disabled) == 0 || len(p.DNSSeeds) == 0 {
+		return p
+	}
+	skip := make(map[string]struct{}, len(disabled))
+	for _, h := range disabled {
+		h = strings.TrimSpace(strings.ToLower(h))
+		if i := strings.IndexByte(h, ':'); i >= 0 {
+			h = h[:i]
+		}
+		if h != "" {
+			skip[h] = struct{}{}
+		}
+	}
+	kept := make([]string, 0, len(p.DNSSeeds))
+	for _, h := range p.DNSSeeds {
+		if _, off := skip[strings.ToLower(strings.TrimSpace(h))]; off {
+			continue
+		}
+		kept = append(kept, h)
+	}
+	out := p
+	out.DNSSeeds = kept
+	return out
+}
+
+// WithoutFixedPeers returns a copy of p without the built-in fallback peer addresses.
+func WithoutFixedPeers(p Params) Params {
+	out := p
+	out.FixedPeers = nil
+	return out
+}
+
 // WithoutDNSSeeds returns a copy of p with chain DNS seed hostnames cleared (Core -dnsseed=0).
 func WithoutDNSSeeds(p Params) Params {
 	out := p

@@ -6,7 +6,9 @@
 package ui
 
 import (
+	"io/fs"
 	"net/http"
+	"strings"
 	"testing"
 
 	"dogego/config"
@@ -32,6 +34,62 @@ func TestAlignWebUIWithListen(t *testing.T) {
 	got = alignWebUIWithListen("0.0.0.0:2013", "localhost:2013")
 	if got != "0.0.0.0:2013" {
 		t.Fatalf("all-interfaces listen should replace loopback webui, got %q", got)
+	}
+}
+
+func TestDualWebUIAddrsKeepNonLoopbackHost(t *testing.T) {
+	cases := []struct{ base, wantMain, wantTest string }{
+		{"", "localhost:2013", "localhost:2014"},
+		{"localhost:2013", "localhost:2013", "localhost:2014"},
+		{"127.0.0.1:2013", "localhost:2013", "localhost:2014"},
+		// DogeBox pup address, saved from either dashboard.
+		{"10.69.0.25:2013", "10.69.0.25:2013", "10.69.0.25:2014"},
+		{"10.69.0.25:2014", "10.69.0.25:2013", "10.69.0.25:2014"},
+		{"http://10.69.0.25:2013/", "10.69.0.25:2013", "10.69.0.25:2014"},
+		{"0.0.0.0:2013", "0.0.0.0:2013", "0.0.0.0:2014"},
+		{"[::]:2013", "[::]:2013", "[::]:2014"},
+		{"node.lan:9000", "node.lan:2013", "node.lan:2014"},
+	}
+	for _, tc := range cases {
+		gotMain, gotTest := dualWebUIAddrs(tc.base)
+		if gotMain != tc.wantMain || gotTest != tc.wantTest {
+			t.Fatalf("dualWebUIAddrs(%q) = %q, %q want %q, %q", tc.base, gotMain, gotTest, tc.wantMain, tc.wantTest)
+		}
+	}
+}
+
+// On DogeBox the dashboard listens on the pup address. Switching both networks
+// on must put the testnet dashboard on that same address, not on localhost.
+func TestBuildDualInstanceConfigsKeepsPupAddress(t *testing.T) {
+	dir := t.TempDir()
+	base := config.File{DataDir: dir, Network: "mainnet", WebUI: "10.69.0.25:2013"}
+	mainnet, testnet, inst, _, _, err := buildDualInstanceConfigs(base, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mainnet.WebUI != "10.69.0.25:2013" || testnet.WebUI != "10.69.0.25:2014" {
+		t.Fatalf("webui mainnet %q testnet %q", mainnet.WebUI, testnet.WebUI)
+	}
+	if len(inst.Instances) != 2 || inst.Instances[0].WebUI != "10.69.0.25:2013" || inst.Instances[1].WebUI != "10.69.0.25:2014" {
+		t.Fatalf("instances %+v", inst.Instances)
+	}
+}
+
+// The network badge must open the other dashboard on the host the browser is
+// already on (DogeBox forwards the port), not on the address the node binds.
+func TestNetSwitcherOpensPeerOnBrowserHost(t *testing.T) {
+	data, err := fs.ReadFile(static, "static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := string(data)
+	for _, want := range []string{
+		"function peerSwitchURL(url, loc)",
+		"window.location.href = peerSwitchURL(url, window.location)",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js missing %q", want)
+		}
 	}
 }
 

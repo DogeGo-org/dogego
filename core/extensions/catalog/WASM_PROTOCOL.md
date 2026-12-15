@@ -1,6 +1,10 @@
 # Wasm extensions (`entry.type: wasm`)
 
-Third-party extensions can ship a **WebAssembly module** (`entry.wasm`) executed in-process by DogeGo via [wazero](https://wazero.io). No WASI or filesystem access is exposed to the guest by default.
+Third-party extensions can ship a **WebAssembly module** (`entry.wasm`) executed in-process by DogeGo via [wazero](https://wazero.io). The guest gets WASI with a single preopen: `extensions/<id>/data` mounted at `/`. No other host directory is mounted, and the host environment is not copied in.
+
+An omitted `entry.type` means `wasm`. `subprocess` is only for extensions that must run a native binary (hardware, serial, or their own network daemon).
+
+Host calls from a managed extension go through `scoped_rpc`. `rpc:read` allows `getblockcount`, `getblockhash`, `getblock` (by height), `getrawtransaction`, `getblockchaininfo`, and `getbestblockhash`. `rpc:broadcast` allows `sendrawtransaction` via the extension's own `rpc_url`. `rpc:wallet` stays off unless the manifest opts in.
 
 ## Manifest
 

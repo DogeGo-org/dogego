@@ -17,6 +17,7 @@ import (
 
 	"dogego/extensions"
 	"dogego/extensions/catalog/zkl2"
+	"dogego/extensions/sdk"
 )
 
 const maxLineBytes = 4 << 20
@@ -44,15 +45,16 @@ type p2pSend struct {
 }
 
 var (
-	extMu   sync.Mutex
-	ext     *zkl2.Extension
-	host    *remoteHost
-	rpcCh   = make(chan rpcReq, 8)
-	hostMu  sync.Mutex
+	extMu    sync.Mutex
+	ext      *zkl2.Extension
+	host     *remoteHost
+	rpcCh    = make(chan rpcReq, 8)
+	hostMu   sync.Mutex
 	hostWait sync.Map
 )
 
 func main() {
+	sdk.MaybeStandalone()
 	go readStdinLoop()
 	for req := range rpcCh {
 		handleRPC(req)

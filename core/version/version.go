@@ -16,7 +16,7 @@ import (
 const ClientName = "DogeGo"
 
 // ClientVersion is bumped on each DogeGo release (semver).
-const ClientVersion = "0.1.1"
+const ClientVersion = "0.1.2"
 
 // CoreBaseVersion is the Dogecoin Core release this implementation targets (consensus/P2P parity baseline).
 const CoreBaseVersion = "1.14.9"
@@ -24,7 +24,7 @@ const CoreBaseVersion = "1.14.9"
 // Beta marks pre-release builds (shown in UI, CLI, and user-agent when true).
 const Beta = true
 
-// Display returns the human-facing version string (e.g. "0.1.1-beta (1.14.9)").
+// Display returns the human-facing version string (e.g. "0.1.2-beta (1.14.9)").
 func Display() string {
 	s := ClientVersion
 	if Beta {
@@ -43,7 +43,7 @@ func HTTPUserAgent() string {
 	return ClientName + "/" + Display()
 }
 
-// BuildSubVersion returns the P2P wire sub-version, e.g. /DogeGo:0.1.1-beta (1.14.9)/ or /DogeGo:0.1.1-beta (1.14.9)(note)/.
+// BuildSubVersion returns the P2P wire sub-version, e.g. /DogeGo:0.1.2-beta (1.14.9)/ or /DogeGo:0.1.2-beta (1.14.9)(note)/.
 func BuildSubVersion(uaComment string) string {
 	c := sanitizeUAComment(uaComment)
 	out := "/" + ClientName + ":" + Display()

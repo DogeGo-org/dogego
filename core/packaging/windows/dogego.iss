@@ -3,7 +3,7 @@
 ;
 ; DogeGo Windows installer (Inno Setup 6.3 or newer, free and open source).
 ; Built by packaging/package.ps1 or the release workflow; values come from /D defines:
-;   ISCC /DAppVersion=0.1.1-beta /DAppVersionNumeric=0.1.1 /DSourceExe=..\..\dist\windows\dogego.exe
+;   ISCC /DAppVersion=0.1.2-beta /DAppVersionNumeric=0.1.2 /DSourceExe=..\..\dist\windows\dogego.exe
 ;        /DArtDir=..\..\dist\work\art /DOutputDir=..\..\dist\windows packaging\windows\dogego.iss
 
 #ifndef AppVersion

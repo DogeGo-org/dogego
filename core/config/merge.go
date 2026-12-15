@@ -82,6 +82,8 @@ type Merged struct {
 	RpcCookie bool
 	// RpcAllowIP is extra JSON-RPC client allowlist (loopback always permitted).
 	RpcAllowIP []string
+	// AllowRemoteExtensionInstall permits extension install RPC from non-loopback clients.
+	AllowRemoteExtensionInstall bool
 	// RpcWhitelist restricts JSON-RPC methods when non-empty.
 	RpcWhitelist []string
 	// RpclimitPerMin / RpcAuthMaxFail are optional JSON-RPC rate limits (see rpc/rpclimit.go).
@@ -105,6 +107,14 @@ type Merged struct {
 	DNSSeeds         []string
 	// DNSSeedLookup enables DNS seed host lookups (Core -dnsseed).
 	DNSSeedLookup bool
+	// DNSSeedDisabled lists built-in DNS seed hostnames to skip.
+	DNSSeedDisabled []string
+	// FixedSeeds when non-nil and false skips the built-in fallback peers. nil = enabled.
+	FixedSeeds *bool
+	// UpdateCheck when non-nil and false turns the release check off. nil = enabled.
+	UpdateCheck *bool
+	// UpdateSources lists GitHub repositories checked for releases (empty = default).
+	UpdateSources []UpdateSource
 	// AnalyticsSidecar when non-nil overrides default (true). nil = enabled.
 	AnalyticsSidecar *bool
 	// IBDOptimize when non-nil overrides default (true). nil = enabled.
@@ -253,6 +263,10 @@ func FileFromMerged(m Merged) File {
 		BlockSyncWorkers:              m.BlockSyncWorkers,
 		AddedNodes:                    append([]string(nil), m.AddedNodes...),
 		DNSSeeds:                      append([]string(nil), m.DNSSeeds...),
+		DNSSeedDisabled:               append([]string(nil), m.DNSSeedDisabled...),
+		FixedSeeds:                    m.FixedSeeds,
+		UpdateCheck:                   m.UpdateCheck,
+		UpdateSources:                 append([]UpdateSource(nil), m.UpdateSources...),
 		NoTxIndex:                     m.NoTxIndex,
 		BlockStorageLayout:            m.BlockStorageLayout,
 		BlockZstd:                     m.BlockZstd,
@@ -260,6 +274,7 @@ func FileFromMerged(m Merged) File {
 		RpcPassword:                   m.RpcPassword,
 		RpcCookie:                     m.RpcCookie,
 		RpcAllowIP:                    append([]string(nil), m.RpcAllowIP...),
+		AllowRemoteExtensionInstall:   m.AllowRemoteExtensionInstall,
 		AlertNotify:                   m.AlertNotify,
 		AssumeValid:                   m.AssumeValid,
 		Checkpoints:                   m.Checkpoints,
@@ -403,6 +418,7 @@ func MergeNode(visited map[string]bool, file File, datadir, peer, netName, rpcAd
 	out.RpcPassword = file.RpcPassword
 	out.RpcCookie = file.RpcCookie
 	out.RpcAllowIP = append([]string(nil), file.RpcAllowIP...)
+	out.AllowRemoteExtensionInstall = file.AllowRemoteExtensionInstall
 	out.RpcWhitelist = append([]string(nil), file.RpcWhitelist...)
 	out.RpclimitPerMin = file.RpclimitPerMin
 	out.RpcAuthMaxFail = file.RpcAuthMaxFail
@@ -447,6 +463,10 @@ func MergeNode(visited map[string]bool, file File, datadir, peer, netName, rpcAd
 	out.AddedNodes = append([]string(nil), file.AddedNodes...)
 	out.DNSSeeds = append([]string(nil), file.DNSSeeds...)
 	out.DNSSeedLookup = file.DNSSeedLookupEnabled()
+	out.DNSSeedDisabled = append([]string(nil), file.DNSSeedDisabled...)
+	out.FixedSeeds = file.FixedSeeds
+	out.UpdateCheck = file.UpdateCheck
+	out.UpdateSources = append([]UpdateSource(nil), file.UpdateSources...)
 	out.AnalyticsSidecar = file.AnalyticsSidecar
 	out.IBDOptimize = file.IBDOptimize
 	out.DBCacheMB = file.DBCacheMB
@@ -530,6 +550,10 @@ func FromFile(f File) Merged {
 		AddedNodes:                    append([]string(nil), f.AddedNodes...),
 		DNSSeeds:                      append([]string(nil), f.DNSSeeds...),
 		DNSSeedLookup:                 f.DNSSeedLookupEnabled(),
+		DNSSeedDisabled:               append([]string(nil), f.DNSSeedDisabled...),
+		FixedSeeds:                    f.FixedSeeds,
+		UpdateCheck:                   f.UpdateCheck,
+		UpdateSources:                 append([]UpdateSource(nil), f.UpdateSources...),
 		AnalyticsSidecar:              f.AnalyticsSidecar,
 		IBDOptimize:                   f.IBDOptimize,
 		DBCacheMB:                     f.DBCacheMB,
@@ -539,6 +563,7 @@ func FromFile(f File) Merged {
 		RpcPassword:                   f.RpcPassword,
 		RpcCookie:                     f.RpcCookie,
 		RpcAllowIP:                    append([]string(nil), f.RpcAllowIP...),
+		AllowRemoteExtensionInstall:   f.AllowRemoteExtensionInstall,
 		RpcWhitelist:                  append([]string(nil), f.RpcWhitelist...),
 		RpclimitPerMin:                f.RpclimitPerMin,
 		RpcAuthMaxFail:                f.RpcAuthMaxFail,

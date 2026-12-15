@@ -37,15 +37,17 @@ func (m *Manager) InstallFromURL(ctx context.Context, url, wantSHA256 string) (I
 	if _, _, _, _, ok := ParseGitHubTreeURL(url); ok {
 		return m.InstallFromGitHubTree(ctx, url)
 	}
+	sha := strings.TrimSpace(strings.ToLower(wantSHA256))
+	if sha == "" {
+		return InstalledRow{}, fmt.Errorf("sha256 required before unpacking a downloaded extension")
+	}
 	tmp, err := m.downloadToTemp(ctx, url)
 	if err != nil {
 		return InstalledRow{}, err
 	}
 	defer os.Remove(tmp)
-	if sha := strings.TrimSpace(strings.ToLower(wantSHA256)); sha != "" {
-		if err := verifyFileSHA256(tmp, sha); err != nil {
-			return InstalledRow{}, err
-		}
+	if err := verifyFileSHA256(tmp, sha); err != nil {
+		return InstalledRow{}, err
 	}
 	return m.InstallZip(tmp)
 }
@@ -175,6 +177,11 @@ func (m *Manager) downloadToTemp(ctx context.Context, url string) (string, error
 	return path, nil
 }
 
+// VerifyFileSHA256 checks a downloaded or operator-supplied package before it is unpacked.
+func VerifyFileSHA256(path, want string) error {
+	return verifyFileSHA256(path, want)
+}
+
 func verifyFileSHA256(path, want string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -220,6 +227,7 @@ func (m *Manager) Uninstall(id string, removeData bool) error {
 	killStaleSubprocess(filepath.Join(dir, "data"))
 
 	if removeData {
+		_ = RemoveSandboxProfile(dir)
 		return removePathRetry(dir)
 	}
 	entries, err := os.ReadDir(dir)

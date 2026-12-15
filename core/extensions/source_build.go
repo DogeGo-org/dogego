@@ -42,7 +42,14 @@ func buildSubprocessIfNeeded(extDir string, man Manifest) error {
 	}
 	cmd := exec.Command(goBin, "build", "-ldflags=-s -w", "-trimpath", "-o", outPath, pkg)
 	cmd.Dir = extDir
-	cmd.Env = os.Environ()
+	env := make([]string, 0, len(os.Environ())+1)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "CGO_ENABLED=") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	cmd.Env = append(env, "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go build %s: %w: %s", pkg, err, strings.TrimSpace(string(out)))
 	}
