@@ -9,13 +9,21 @@ rm -rf "$bin_root"
 mkdir -p "$dist"
 export CGO_ENABLED=0
 
+# The build runs from the DogeGo module root so dogego/... imports resolve.
+# The output path must be absolute: a relative one would be written under the
+# module root, and the zip would ship empty bin/ folders.
+ext_root="$(pwd)"
 mod_root="$(cd ../../.. && pwd)"
 
 build_one() {
   local key=$1 goos=$2 goarch=$3 out=$4
-  local dir="$bin_root/$key"
+  local dir="$ext_root/$bin_root/$key"
   mkdir -p "$dir"
   (cd "$mod_root" && GOOS=$goos GOARCH=$goarch go build -ldflags="-s -w" -trimpath -o "$dir/$out" ./extensions/catalog/dogevm/cmd/dogevm-ext)
+  if [[ ! -s "$dir/$out" ]]; then
+    echo "build-universal: $key program missing after build ($dir/$out)" >&2
+    exit 1
+  fi
 }
 
 build_one windows-amd64 windows amd64 dogevm-ext.exe
