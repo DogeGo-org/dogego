@@ -119,9 +119,9 @@ User-facing steps (banner → download → install): **[UPGRADES.md](UPGRADES.md
 `.github/workflows/release.yml` builds every platform when you push a version tag:
 
 1. Set `ClientVersion` (and `Beta`) in `version/version.go`. For this tree that is
-   **`0.1.2`** with `Beta = true`, so the package version is **`0.1.2-beta`**.
-2. Commit, then tag and push the same string: `git tag v0.1.2-beta` and
-   `git push origin v0.1.2-beta`. The tag without the leading `v` must match
+   **`0.1.3`** with `Beta = true`, so the package version is **`0.1.3-beta`**.
+2. Commit, then tag and push the same string: `git tag v0.1.3-beta` and
+   `git push origin v0.1.3-beta`. The tag without the leading `v` must match
    `go run ./packaging/tools/pkgtool version` or the publish job fails.
 3. The workflow builds native CGO binaries on Windows, macOS (Intel + Apple Silicon) and
    Linux (amd64 + arm64), then packages:

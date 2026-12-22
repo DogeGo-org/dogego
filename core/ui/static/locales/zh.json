@@ -783,7 +783,7 @@
     },
     "persistMempool": {
       "label": "将内存池持久化到磁盘（persistmempool）",
-      "help": "重启后保留未确认交易。在链文件夹下占用额外磁盘。"
+      "help": "重启后保留未确认交易及其到达时间，因此等待计时和过期时间会继续计算。在链文件夹下占用额外磁盘。"
     },
     "maxMempool": {
       "label": "最大内存池（MB）",
@@ -815,7 +815,7 @@
     },
     "incrementalRelay": {
       "label": "递增生中继（koinu/kB）",
-      "help": "内存池驱逐后加到滚动最小费率上（-incrementalrelayfee）。"
+      "help": "内存池驱逐后加到滚动最小费率上，并加到替换交易必须支付的费用上（-incrementalrelayfee）。留空时默认 10000（0.0001 DOGE/kB）。"
     },
     "hardDust": {
       "label": "硬粉尘限制（koinu）",

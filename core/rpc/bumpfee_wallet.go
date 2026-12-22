@@ -103,7 +103,7 @@ func buildWalletBumpFeeTx(
 	if err != nil {
 		return nil, 0, 0, -8, errPrefix + ": internal error"
 	}
-	minNewFee := origFee + consensus.FeeForSize(consensus.IncrementalRelayFeePerKB(), len(ser))
+	minNewFee := origFee + consensus.FeeForSize(consensus.WalletIncrementalRelayFeePerKB(), len(ser))
 	targetFee := minNewFee
 	if opts != nil {
 		if v, ok := opts["fee_rate"]; ok {
@@ -119,7 +119,7 @@ func buildWalletBumpFeeTx(
 	}
 	delta := targetFee - origFee
 	estSignedSz := len(ser) + len(newTx.Vin)*150
-	incr := consensus.FeeForSize(consensus.IncrementalRelayFeePerKB(), estSignedSz)
+	incr := consensus.FeeForSize(consensus.WalletIncrementalRelayFeePerKB(), estSignedSz)
 	if delta < incr {
 		delta = incr
 	}

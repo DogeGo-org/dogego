@@ -783,7 +783,7 @@
     },
     "persistMempool": {
       "label": "メモリプールをディスクに永続化（persistmempool）",
-      "help": "再起動後も未確認 tx を保持。チェーンフォルダ下で追加ディスクを使用。"
+      "help": "再起動後も未確認 tx とその到着時刻を保持するため、待ち時間と期限の計算が続きます。チェーンフォルダ下で追加ディスクを使用。"
     },
     "maxMempool": {
       "label": "最大メモリプール（MB）",
@@ -815,7 +815,7 @@
     },
     "incrementalRelay": {
       "label": "増分リレー（koinu/kB）",
-      "help": "メモリプール追い出し後にローリング最小手数料率に加算（-incrementalrelayfee）。"
+      "help": "メモリプール追い出し後にローリング最小手数料率へ加算し、置換 tx が払う手数料にも使います（-incrementalrelayfee）。空欄なら既定は 10000（0.0001 DOGE/kB）。"
     },
     "hardDust": {
       "label": "ハードダスト制限（koinu）",

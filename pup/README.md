@@ -18,7 +18,7 @@ Once `pup.nix` `src.rev` includes DogeGo with **dogego.doginals v0.4.0**, wallet
 
 ## Setup
 
-Source is built from `https://github.com/dogego-org/dogego`. The Go module root is `core/` (`cd core` in `pup.nix`). v0.1.1 already keeps a non-loopback `-webui` after the setup wizard, so `pup.nix` does not patch `main.go` or `setup.go`.
+Source is built from `https://github.com/dogego-org/dogego`. The Go module root is `core/` (`cd core` in `pup.nix`). v0.1.1 and later keep a non-loopback `-webui` after the setup wizard, so `pup.nix` does not patch `main.go` or `setup.go`.
 
 There is **no DogeBox pup config UI**. The pup starts the DogeGo **setup wizard** over **plain HTTP**. Use datadir `./dogedata` (under `/storage/dogego`) and finish setup in the web UI.
 
@@ -26,7 +26,7 @@ There is **no DogeBox pup config UI**. The pup starts the DogeGo **setup wizard*
 
 `manifest.json` → `container.build.nixFileSha256` is the **LF-normalized SHA-256 of `pup.nix` only** (not `dogego.exe`). To ship new DogeGo code on DogeBox:
 
-1. Push the v0.1.1 commit to `https://github.com/dogego-org/dogego` (`main` or a release tag). The pin must be a commit that has the Go module in `core/`.
+1. Push the v0.1.3-beta commit to `https://github.com/dogego-org/dogego` (`main` or a release tag). The pin must be a commit that has the Go module in `core/`.
 2. Update `pup.nix` `src.rev` to that commit and set `src.hash` / `goModules.outputHash` from the Nix `got: sha256-...` errors (or `nix-prefetch-git`). The rev and hashes still in `pup.nix` are the previous pin. They do not match this tree.
 3. Recompute `nixFileSha256`:
 

@@ -95,6 +95,72 @@ func TestExecGetMempoolEntryAndAncestors(t *testing.T) {
 	}
 }
 
+// Core IsRBFOptIn: a tx is replaceable when one of its own inputs signals
+// BIP125, or when an unconfirmed ancestor signals, however far up the chain.
+func TestGetMempoolEntryBIP125InheritedFromAncestor(t *testing.T) {
+	pool := mempool.New(10)
+	// Test-only fixtures: a three tx chain where only the first tx signals.
+	add := func(prev [32]byte, seq uint32, value int64) *wire.Tx {
+		t.Helper()
+		tx := &wire.Tx{
+			Version: 2,
+			Vin:     []wire.TxIn{{PrevHash: prev, PrevIdx: 0, Script: []byte{0x51}, Sequence: seq}},
+			Vout:    []wire.TxOut{{Value: value, PkScript: []byte{0x51}}},
+		}
+		raw, err := tx.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.Add(raw); err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := wire.DeserializeTx(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	replaceable := func(tx *wire.Tx) bool {
+		t.Helper()
+		id, _ := json.Marshal(mempool.TxIDDisplayHex(tx.TxHash()))
+		res, code, msg := execGetMempoolEntry(pool, nil, nil, []json.RawMessage{id})
+		if code != 0 {
+			t.Fatalf("getmempoolentry code=%d msg=%q", code, msg)
+		}
+		got, ok := res.(map[string]interface{})["bip125-replaceable"].(bool)
+		if !ok {
+			t.Fatalf("bip125-replaceable %#v", res.(map[string]interface{})["bip125-replaceable"])
+		}
+		return got
+	}
+
+	var confirmedA, confirmedB [32]byte
+	confirmedA[0], confirmedB[0] = 0xa1, 0xb2
+	signals := add(confirmedA, wire.MaxBIP125RBFSequence, 3000)
+	child := add(signals.TxHash(), 0xffffffff, 2000)
+	grandchild := add(child.TxHash(), 0xffffffff, 1000)
+	final := add(confirmedB, 0xffffffff, 3000)
+	finalChild := add(final.TxHash(), 0xffffffff, 2000)
+
+	if !replaceable(signals) {
+		t.Fatal("a tx that signals is replaceable")
+	}
+	if !replaceable(child) || !replaceable(grandchild) {
+		t.Fatal("descendants of a signaling tx are replaceable too")
+	}
+	if replaceable(final) || replaceable(finalChild) {
+		t.Fatal("a chain with no signaling tx is not replaceable")
+	}
+	for _, tx := range []*wire.Tx{child, grandchild} {
+		if got := walletBIP125Replaceable(pool, mempool.TxIDDisplayHex(tx.TxHash()), -1); got != "yes" {
+			t.Fatalf("wallet bip125-replaceable %q want yes", got)
+		}
+	}
+	if got := walletBIP125Replaceable(pool, mempool.TxIDDisplayHex(finalChild.TxHash()), -1); got != "no" {
+		t.Fatalf("wallet bip125-replaceable %q want no", got)
+	}
+}
+
 func TestHandlerGetMempoolEntry404(t *testing.T) {
 	pool := mempool.New(10)
 	j := &memJournal{tip: 0, best: "a", gen: "b", count: 1, hdrs: [][]byte{make([]byte, 80)}}

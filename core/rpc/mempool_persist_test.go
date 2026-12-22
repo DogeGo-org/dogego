@@ -118,6 +118,37 @@ func TestExecSaveLoadMempoolFeeDeltasRoundTrip(t *testing.T) {
 	}
 }
 
+// savemempool writes each tx's entry time, so a later reload can keep counting
+// mempoolexpiry from when the tx first arrived.
+func TestExecSaveMempoolWritesEntryTimes(t *testing.T) {
+	dir := t.TempDir()
+	paths := &DataPaths{ChainDataDir: dir}
+	p := mempool.New(10)
+	raw := testMinimalCoinbase(t)
+	if err := p.Add(raw); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := wire.DeserializeTx(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	txid := mempool.TxIDDisplayHex(tx.TxHash())
+	enteredAt := p.EntryTime(txid) - 3600
+	if !p.RestoreEntryTime(txid, enteredAt) {
+		t.Fatal("could not age the test-only fixture")
+	}
+	if _, code, msg := execSaveMempool(p, paths); code != 0 {
+		t.Fatalf("save: %d %s", code, msg)
+	}
+	snap, err := mempool.LoadPersistedSnapshot(mempool.PersistPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := snap.EntryTimes[txid]; got != enteredAt {
+		t.Fatalf("saved entry time %d want %d", got, enteredAt)
+	}
+}
+
 func TestExecSaveMempoolIdempotentSecondSave(t *testing.T) {
 	dir := t.TempDir()
 	paths := &DataPaths{ChainDataDir: dir}

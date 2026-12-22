@@ -116,6 +116,17 @@ if [[ -f "$CATALOG/dogevm/dist/dogevm-universal.zip" ]]; then
   update_json_hash "dogego.dogevm" "dogevm/dist/dogevm-universal.zip" universal
 fi
 
+echo "==> pos"
+if [[ -f "$CATALOG/pos/build-universal.sh" ]]; then
+  bash "$CATALOG/pos/build-universal.sh" || true
+fi
+if [[ -f "$CATALOG/pos/dist/pos.zip" ]]; then
+  update_json_hash "dogego.pos" "pos/dist/pos.zip" sha256 || true
+fi
+if [[ -f "$CATALOG/pos/dist/pos-universal.zip" ]]; then
+  update_json_hash "dogego.pos" "pos/dist/pos-universal.zip" universal
+fi
+
 echo "==> example-go"
 if [[ -f "$CATALOG/example-go/build-universal.sh" ]]; then
   bash "$CATALOG/example-go/build-universal.sh" || true

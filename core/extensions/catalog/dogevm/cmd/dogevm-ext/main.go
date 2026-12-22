@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -397,10 +398,17 @@ func paramObject(params json.RawMessage) map[string]interface{} {
 
 func strField(m map[string]interface{}, keys ...string) string {
 	for _, k := range keys {
-		if v, ok := m[k]; ok {
-			if s, ok := v.(string); ok {
-				return strings.TrimSpace(s)
-			}
+		v, ok := m[k]
+		if !ok || v == nil {
+			continue
+		}
+		switch t := v.(type) {
+		case string:
+			return strings.TrimSpace(t)
+		case float64:
+			return strconv.FormatFloat(t, 'f', -1, 64)
+		case json.Number:
+			return t.String()
 		}
 	}
 	return ""

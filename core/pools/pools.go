@@ -69,7 +69,7 @@ var tagRules = []tagRule{
 	{"BTC.com", []string{"/btc.com/", "btccom", "btc.com"}},
 	{"BTC.TOP", []string{"/btc.top/", "btc.top"}},
 	{"Luxor", []string{"/luxor/", "luxor"}},
-	{"litecoinpool.org", []string{"/litecoinpool.org/", "litecoinpool"}},
+	{"LitecoinPool.org", []string{"/litecoinpool.org/", "litecoinpool"}},
 	{"LTC.TOP", []string{"/ltc.top/", "ltc.top"}},
 	{"EMCD", []string{"/emcdpool/", "/emcd/", "emcd"}},
 	{"KuPool", []string{"/kupool/", "kupool"}},
@@ -134,6 +134,18 @@ var payoutAddrs = map[string]string{
 	"DTZSTXecLmSXpRGSfht4tAMyqra1wsL7xb": "AntPool",
 	// KuPool
 	"A8x177ySgB3BMr3LXYHWp7dLKNAjxo4hGJ": "KuPool",
+	// SoloPool.eu
+	"DEpg8iNpocZvN8qAa6f5viHvTELsD6Xvdw": "SoloPool.eu",
+	// LitecoinPool.org
+	"DMr31kgb3rWbgT9h7d7iPaqFjVPxheWM38": "LitecoinPool.org",
+	// MARA Pool
+	"DQyfNhuqN9mseL9YmgW8Sh7GNDjUn6oC1R": "MARA Pool",
+	// LuxxPool
+	"D6ky4yKHHtovSQ56JwkiYbHcdbuf94Mko6": "LuxxPool",
+	// Hash700
+	"DEFnXEd7mkqi6Pn81ytshqupbX2JF9xiqx": "Hash700",
+	// LSoftware DMCC
+	"DA8T57DUuUjrMTQUG6Ax9BuKNxeo6HXkbk": "LSoftware DMCC",
 }
 
 // KnownPools returns the pool names this package can attribute (sorted order not guaranteed).

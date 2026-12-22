@@ -1,0 +1,39 @@
+{
+  "manifest_version": 1,
+  "id": "dogego.pos",
+  "name": "Point of Sale",
+  "version": "0.1.9",
+  "author": "DogeGo",
+  "description": "Shop till for DogeGo. Add products and categories, charge a ticket, and open a customer screen with a QR code and an optional wallet button. Each sale gets a new wallet receive address.",
+  "homepage": "https://github.com/dogego-org/dogego",
+  "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/pos",
+  "dogego_min_version": "0.1.0",
+  "permissions": ["datadir_write", "rpc_register", "ui_panel", "wallet_rpc", "net:listen"],
+  "networks": ["mainnet", "testnet"],
+  "icon": "icon.png",
+  "docs_path": "extensions/catalog/pos/docs/USER_GUIDE.md",
+  "ui": { "status_method": "info" },
+  "entry": {
+    "type": "subprocess",
+    "module": "dogego.pos",
+    "binary": "pos-ext"
+  },
+  "capabilities": ["rpc", "ui_panel", "wallet_rpc", "pos"],
+  "rpc": [
+    { "name": "info", "help": "Shop status and the till panel." },
+    { "name": "addcategory", "help": "Add a product category. Params: {name, image}." },
+    { "name": "editcategory", "help": "Edit a category name and picture. Params: {id, name, image, clear_image}." },
+    { "name": "renamecategory", "help": "Rename a category. Params: {id, name}." },
+    { "name": "removecategory", "help": "Remove a category. Products stay, with no category. Params: {id}." },
+    { "name": "addproduct", "help": "Add a product. Params: {name, category_id, price, sku, unlimited, stock, hidden, image}." },
+    { "name": "editproduct", "help": "Edit a product. Params: {id, name, category_id, price, sku, unlimited, stock, hidden, image, clear_image}." },
+    { "name": "removeproduct", "help": "Remove a product. Params: {id}." },
+    { "name": "addtoticket", "help": "Add a product to the open ticket. Params: {product_id, qty}." },
+    { "name": "clearticket", "help": "Clear the open ticket." },
+    { "name": "charge", "help": "Create an order and a new wallet receive address for it." },
+    { "name": "checkpayments", "help": "Read the wallet and update paid, seen, and partial orders." },
+    { "name": "cancelorder", "help": "Cancel an order that is not paid. Params: {id}." },
+    { "name": "setconfig", "help": "Set the shop name, confirmations, customer screen, and whether the screen shows a wallet button." },
+    { "name": "httphandle", "help": "Customer shop page, catalog, buy, order status, and pictures. Served by DogeGo on the screen port and at /api/ext/dogego.pos/shop/." }
+  ]
+}

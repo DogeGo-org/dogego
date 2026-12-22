@@ -43,21 +43,13 @@ func reloadPersistedMempool(
 		applog.Line("mempool", "persist load: "+err.Error())
 		return
 	}
-	loaded, skipped := 0, 0
-	for _, rawTx := range snap.Transactions {
-		tx, derr := wire.DeserializeTx(rawTx)
-		if derr != nil {
-			skipped++
-			continue
-		}
-		if err := consensus.AcceptMempoolTxWithOrphans(rawTx, tx, pool, nil, adm, "persist"); err != nil {
-			skipped++
-			continue
-		}
-		loaded++
-	}
-	if loaded > 0 || skipped > 0 {
-		applog.Line("mempool", fmt.Sprintf("restored %d transaction(s) from dogego_mempool.json (%d skipped)", loaded, skipped))
+	// Core LoadMempool: a tx keeps the entry time it had before the restart,
+	// and one that passed mempoolexpiry while the node was down is dropped.
+	loaded, skipped, expired := pool.ReloadPersisted(snap, func(rawTx []byte, tx *wire.Tx) error {
+		return consensus.AcceptMempoolTxWithOrphans(rawTx, tx, pool, nil, adm, "persist")
+	})
+	if loaded > 0 || skipped > 0 || expired > 0 {
+		applog.Line("mempool", fmt.Sprintf("restored %d transaction(s) from dogego_mempool.json (%d skipped, %d expired)", loaded, skipped, expired))
 	}
 	pool.RestoreFeeDeltas(snap.FeeDeltas)
 	if feeHistory != nil && loaded > 0 {

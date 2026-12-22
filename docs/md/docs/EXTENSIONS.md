@@ -171,6 +171,23 @@ dogego-cli dogego_enableextension dogego.dogevm
 dogego-cli dogego_ext_dogego_dogevm_status
 ```
 
+## Catalog: `dogego.pos`
+
+**Point of Sale** till on this node:
+
+- Products and categories, with an optional picture, a ticket, and order status (waiting, seen, paid). Till and Orders update on their own
+- Each product and category is a card with a picture and one Edit button. That form saves the item or removes it
+- Optional customer screen (default port 4200). DogeGo listens for the terminal. The operator chooses a QR code only or a QR code plus a wallet pay button
+- Each charge, including a sale from that screen, asks the wallet for a new receive address (`getnewaddress`). The private key stays in the wallet
+- Mainnet + testnet. No consensus change
+
+Package: [extensions/catalog/pos/](../extensions/catalog/pos/). Docs: [USER_GUIDE](../extensions/catalog/pos/docs/USER_GUIDE.md).
+
+```bash
+dogego-cli dogego_instextensionzip path/to/pos-universal.zip
+dogego-cli dogego_enableextension dogego.pos
+```
+
 ## Catalog: `dogego.dogeos`
 
 **DogeOS** EVM application-layer bridge for [DogeOS](https://docs.dogeos.com/en/developers) (not Dogecoin L1, not Doginals L2):

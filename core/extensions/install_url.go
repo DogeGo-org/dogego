@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -53,21 +54,55 @@ func (m *Manager) InstallFromURL(ctx context.Context, url, wantSHA256 string) (I
 }
 
 // InstallCatalogEntry installs a catalog row (builtin entries are no-ops).
+//
+// The catalog is cached for hours. A package republished inside that window
+// no longer matches the cached hash, so on a mismatch the catalog is read
+// again and the install retried once. The download is still only unpacked
+// when it matches the hash the catalog lists.
 func (m *Manager) InstallCatalogEntry(ctx context.Context, id string) (InstalledRow, error) {
-	cat, err := m.FetchCatalog(ctx, false)
+	entry, err := m.catalogEntry(ctx, id, false)
 	if err != nil {
 		return InstalledRow{}, err
 	}
-	var entry *CatalogEntry
+	row, err := m.installCatalogEntry(ctx, id, entry)
+	if err == nil || !errors.Is(err, ErrSHA256Mismatch) {
+		return row, err
+	}
+	fresh, ferr := m.catalogEntry(ctx, id, true)
+	if ferr != nil || catalogEntrySHA256(fresh) == catalogEntrySHA256(entry) {
+		return InstalledRow{}, err
+	}
+	return m.installCatalogEntry(ctx, id, fresh)
+}
+
+// catalogEntry finds one catalog row. force skips the cached catalog.
+func (m *Manager) catalogEntry(ctx context.Context, id string, force bool) (*CatalogEntry, error) {
+	cat, err := m.FetchCatalog(ctx, force)
+	if err != nil {
+		return nil, err
+	}
 	for i := range cat.Extensions {
 		if cat.Extensions[i].ID == id {
-			entry = &cat.Extensions[i]
-			break
+			return &cat.Extensions[i], nil
 		}
 	}
+	return nil, fmt.Errorf("extension %q not in catalog", id)
+}
+
+// catalogEntrySHA256 is the hash the catalog lists for the package this host would download.
+func catalogEntrySHA256(entry *CatalogEntry) string {
 	if entry == nil {
-		return InstalledRow{}, fmt.Errorf("extension %q not in catalog", id)
+		return ""
 	}
+	if len(entry.Downloads) > 0 {
+		if _, art, err := SelectPlatformArtifact(entry.Downloads); err == nil {
+			return strings.ToLower(strings.TrimSpace(art.SHA256))
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(entry.SHA256))
+}
+
+func (m *Manager) installCatalogEntry(ctx context.Context, id string, entry *CatalogEntry) (InstalledRow, error) {
 	if entry.Builtin && entry.Repository == "" && entry.DownloadURL == "" && len(entry.Downloads) == 0 {
 		row := manifestRow(DefaultBuiltinManifest(entry.ID), true, m.isInstalledLocked(entry.ID))
 		return row, nil
@@ -137,7 +172,8 @@ func (m *Manager) downloadToTemp(ctx context.Context, url string) (string, error
 		return "", err
 	}
 	client := &http.Client{
-		Timeout: installHTTPTimeout,
+		Timeout:   installHTTPTimeout,
+		Transport: m.httpTransport,
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return fmt.Errorf("too many redirects")
@@ -177,6 +213,9 @@ func (m *Manager) downloadToTemp(ctx context.Context, url string) (string, error
 	return path, nil
 }
 
+// ErrSHA256Mismatch reports a package whose bytes do not match the expected hash.
+var ErrSHA256Mismatch = errors.New("sha256 mismatch")
+
 // VerifyFileSHA256 checks a downloaded or operator-supplied package before it is unpacked.
 func VerifyFileSHA256(path, want string) error {
 	return verifyFileSHA256(path, want)
@@ -189,8 +228,9 @@ func verifyFileSHA256(path, want string) error {
 	}
 	sum := sha256.Sum256(raw)
 	got := hex.EncodeToString(sum[:])
-	if !strings.EqualFold(got, strings.TrimSpace(want)) {
-		return fmt.Errorf("sha256 mismatch (got %s)", got)
+	want = strings.ToLower(strings.TrimSpace(want))
+	if got != want {
+		return fmt.Errorf("%w (got %s, expected %s)", ErrSHA256Mismatch, got, want)
 	}
 	return nil
 }

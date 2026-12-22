@@ -49,6 +49,7 @@ type subprocessBridge struct {
 	hostPending map[uint64]chan subprocessLine
 	done        chan struct{}
 	wg          sync.WaitGroup
+	stdinMu     sync.Mutex
 }
 
 func newSubprocessBridge(stdin io.WriteCloser, reader *bufio.Reader, host Host, man Manifest) *subprocessBridge {
@@ -95,7 +96,7 @@ func (b *subprocessBridge) Call(method string, params []interface{}) (interface{
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := b.stdin.Write(append(raw, '\n')); err != nil {
+	if err := b.writeStdin(append(raw, '\n')); err != nil {
 		return nil, nil, fmt.Errorf("subprocess write: %w", err)
 	}
 	timer := time.NewTimer(SubprocessCallTimeout)
@@ -140,7 +141,7 @@ func (b *subprocessBridge) hostCall(method string, params []interface{}) (interf
 	if err != nil {
 		return nil, err
 	}
-	if _, err := b.stdin.Write(append(raw, '\n')); err != nil {
+	if err := b.writeStdin(append(raw, '\n')); err != nil {
 		return nil, fmt.Errorf("subprocess host write: %w", err)
 	}
 	timer := time.NewTimer(SubprocessCallTimeout)
@@ -223,7 +224,17 @@ func (b *subprocessBridge) handleHostCall(callID uint64, method string, paramsRa
 		}
 	}
 	raw, _ := json.Marshal(resp)
-	_, _ = b.stdin.Write(append(raw, '\n'))
+	_ = b.writeStdin(append(raw, '\n'))
+}
+
+func (b *subprocessBridge) writeStdin(p []byte) error {
+	if b == nil || b.stdin == nil {
+		return fmt.Errorf("subprocess bridge closed")
+	}
+	b.stdinMu.Lock()
+	defer b.stdinMu.Unlock()
+	_, err := b.stdin.Write(p)
+	return err
 }
 
 func (b *subprocessBridge) execHostCall(method string, params []interface{}) (interface{}, error) {
@@ -367,6 +378,32 @@ func (b *subprocessBridge) execHostCall(method string, params []interface{}) (in
 			return nil, err
 		}
 		return map[string]string{"address": addr, "wif": wif}, nil
+	case "bind_shop":
+		if !b.manifest.HasPermission("net:listen") {
+			return nil, fmt.Errorf("net:listen required")
+		}
+		port := 4200
+		on := false
+		if len(params) > 0 {
+			switch v := params[0].(type) {
+			case float64:
+				port = int(v)
+			case int:
+				port = v
+			}
+		}
+		if len(params) > 1 {
+			on, _ = params[1].(bool)
+		}
+		listen := currentShopListener()
+		if listen == nil {
+			return nil, fmt.Errorf("this DogeGo window cannot open the customer screen")
+		}
+		urls, err := listen(b.manifest.ID, port, on)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"urls": urls}, nil
 	case "wallet_call":
 		if !b.manifest.HasPermission("wallet_rpc") {
 			return nil, fmt.Errorf("wallet_rpc required")

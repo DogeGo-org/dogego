@@ -241,3 +241,36 @@ func computeWalletMempoolEffect(cfg StartConfig) walletMempoolEffectResult {
 func walletSpendKey(txid string, vout uint32) string {
 	return strings.ToLower(strings.TrimSpace(txid)) + ":" + strconv.FormatUint(uint64(vout), 10)
 }
+
+// attachMempoolWalletFlags marks dashboard mempool rows that belong to this
+// node's wallet. Sent means the tx spends a wallet coin. Received means it pays
+// the wallet and does not spend a wallet coin. No keys or addresses are added.
+func attachMempoolWalletFlags(cfg StartConfig, out map[string]any) {
+	if out == nil {
+		return
+	}
+	roles := map[string]string{}
+	for _, r := range walletMempoolEffect(cfg).rows {
+		id := strings.ToLower(strings.TrimSpace(r.TxID))
+		if id == "" {
+			continue
+		}
+		if r.Category == "send" {
+			roles[id] = "sent"
+			continue
+		}
+		if r.Category == "receive" && roles[id] != "sent" {
+			roles[id] = "received"
+		}
+	}
+	if len(roles) == 0 {
+		return
+	}
+	rows, _ := out["transactions"].([]map[string]any)
+	for _, row := range rows {
+		id, _ := row["txid"].(string)
+		if role := roles[strings.ToLower(strings.TrimSpace(id))]; role != "" {
+			row["wallet"] = role
+		}
+	}
+}

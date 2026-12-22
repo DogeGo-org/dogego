@@ -21,6 +21,8 @@ func (m *Manager) InstallZip(zipPath string) (InstalledRow, error) {
 	if m == nil {
 		return InstalledRow{}, fmt.Errorf("extensions unwired")
 	}
+	m.installMu.Lock()
+	defer m.installMu.Unlock()
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return InstalledRow{}, err
@@ -86,61 +88,56 @@ func (m *Manager) InstallZip(zipPath string) (InstalledRow, error) {
 	}
 	destDir := filepath.Join(m.rootDir, man.ID)
 
-	// Preserve databases and settings under extensions/<id>/data/.
+	// Stop the running extension before touching its files. Windows keeps the
+	// executable locked until that process exits, and the shop database must
+	// stay in place if the update cannot finish.
+	wasEnabled := m.stopExtensionForUpdate(man.ID, destDir, man.Entry.Binary)
+
 	dataDir := filepath.Join(destDir, "data")
-	var preservedData string
-	defer func() {
-		if preservedData != "" {
-			_ = os.RemoveAll(preservedData)
-		}
-	}()
+	preservedData := ""
 	if st, err := os.Stat(dataDir); err == nil && st.IsDir() {
-		preservedData, err = os.MkdirTemp(m.rootDir, "preserve-data-*")
-		if err != nil {
-			return InstalledRow{}, err
-		}
-		if err := renameDirContents(dataDir, preservedData); err != nil {
+		preservedData = filepath.Join(m.rootDir, "preserve-"+man.ID)
+		_ = os.RemoveAll(preservedData)
+		if err := os.Rename(dataDir, preservedData); err != nil {
+			m.restoreExtensionData(man.ID, destDir, preservedData)
+			if wasEnabled {
+				_ = m.Enable(man.ID)
+			}
 			return InstalledRow{}, fmt.Errorf("preserve extension data: %w", err)
 		}
+		_ = os.WriteFile(preservedData+".owner", []byte(man.ID), 0o644)
 	}
-
-	wasEnabled := false
-	m.mu.Lock()
-	if ext := m.active[man.ID]; ext != nil {
-		wasEnabled = true
-		delete(m.active, man.ID)
-		delete(m.activeManifest, man.ID)
-		m.mu.Unlock()
-		_ = ext.OnDisable()
-	} else {
-		m.mu.Unlock()
-	}
-	forceKillExtensionBinary(destDir, man.Entry.Binary)
-	killStaleSubprocess(filepath.Join(destDir, "data"))
-
-	if err := os.RemoveAll(destDir); err != nil {
+	failUpdate := func(err error) (InstalledRow, error) {
+		m.restoreExtensionData(man.ID, destDir, preservedData)
+		if wasEnabled {
+			_ = m.Enable(man.ID)
+		}
 		return InstalledRow{}, err
+	}
+
+	if err := removePathRetry(destDir); err != nil {
+		return failUpdate(err)
 	}
 	if err := os.Rename(tmpDir, destDir); err != nil {
-		return InstalledRow{}, err
+		return failUpdate(err)
 	}
 	if preservedData != "" {
 		restore := filepath.Join(destDir, "data")
 		_ = os.RemoveAll(restore)
 		if err := os.Rename(preservedData, restore); err != nil {
 			if err := copyDirRecursive(preservedData, restore); err != nil {
-				return InstalledRow{}, fmt.Errorf("restore extension data: %w", err)
+				return failUpdate(fmt.Errorf("restore extension data: %w", err))
 			}
+			_ = os.RemoveAll(preservedData)
 		}
-		preservedData = "" // defer RemoveAll no-ops if renamed away
+		_ = os.Remove(preservedData + ".owner")
+		preservedData = ""
 	}
 	if err := materializePlatformBinary(destDir, man); err != nil {
-		os.RemoveAll(destDir)
-		return InstalledRow{}, err
+		return failUpdate(err)
 	}
 	if err := buildSubprocessIfNeeded(destDir, man); err != nil {
-		os.RemoveAll(destDir)
-		return InstalledRow{}, err
+		return failUpdate(err)
 	}
 	row := manifestRow(man, man.Entry.Type == EntryBuiltin, true)
 	if wasEnabled {
@@ -152,6 +149,85 @@ func (m *Manager) InstallZip(zipPath string) (InstalledRow, error) {
 		row.Status = "enabled"
 	}
 	return row, nil
+}
+
+// stopExtensionForUpdate disables id and kills its process so the package
+// files can be replaced. Saved data is left on disk.
+func (m *Manager) stopExtensionForUpdate(id, destDir, binary string) bool {
+	m.mu.Lock()
+	ext := m.active[id]
+	wasEnabled := ext != nil || m.enabled[id]
+	delete(m.active, id)
+	delete(m.activeManifest, id)
+	m.mu.Unlock()
+	if ext != nil {
+		_ = ext.OnDisable()
+	}
+	forceKillExtensionBinary(destDir, binary)
+	killStaleSubprocess(filepath.Join(destDir, "data"))
+	return wasEnabled
+}
+
+func (m *Manager) restoreExtensionData(id, destDir, preservedData string) {
+	if preservedData == "" {
+		return
+	}
+	if _, err := os.Stat(preservedData); err != nil {
+		return
+	}
+	restore := filepath.Join(destDir, "data")
+	if st, err := os.Stat(restore); err == nil && st.IsDir() {
+		entries, _ := os.ReadDir(restore)
+		if len(entries) > 0 {
+			return
+		}
+		_ = os.RemoveAll(restore)
+	}
+	_ = os.MkdirAll(destDir, 0o755)
+	if err := os.Rename(preservedData, restore); err != nil {
+		_ = copyDirRecursive(preservedData, restore)
+	}
+	_ = os.Remove(preservedData + ".owner")
+	_ = id
+}
+
+// sweepInstallTemps removes unpack folders left by an interrupted install and
+// puts preserved extension data back when the data folder is missing.
+func (m *Manager) sweepInstallTemps() {
+	if m == nil {
+		return
+	}
+	entries, err := os.ReadDir(m.rootDir)
+	if err != nil {
+		return
+	}
+	for _, ent := range entries {
+		if !ent.IsDir() {
+			continue
+		}
+		name := ent.Name()
+		path := filepath.Join(m.rootDir, name)
+		if strings.HasPrefix(name, "install-") || strings.HasPrefix(name, "github-install-") {
+			_ = os.RemoveAll(path)
+			continue
+		}
+		if !strings.HasPrefix(name, "preserve-") {
+			continue
+		}
+		id := strings.TrimPrefix(name, "preserve-")
+		if raw, err := os.ReadFile(path + ".owner"); err == nil && ValidID(strings.TrimSpace(string(raw))) {
+			id = strings.TrimSpace(string(raw))
+		}
+		if !ValidID(id) {
+			continue
+		}
+		destDir := filepath.Join(m.rootDir, id)
+		dataDir := filepath.Join(destDir, "data")
+		if _, err := os.Stat(dataDir); err == nil {
+			continue
+		}
+		m.restoreExtensionData(id, destDir, path)
+	}
 }
 
 func renameDirContents(src, dst string) error {

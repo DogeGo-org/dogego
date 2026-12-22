@@ -10,9 +10,10 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
-	"dogego/ui/websecurity"
 	"dogego/extensions"
+	"dogego/ui/websecurity"
 )
 
 const extZipUploadMax = extensions.MaxExtensionZipBytes
@@ -22,6 +23,9 @@ func registerExtensionsRoutes(mux *http.ServeMux, cfg StartConfig, webGate *webs
 		return
 	}
 	invoke := cfg.RPCInvoke
+	extensions.SetShopListener(func(id string, port int, on bool) (string, error) {
+		return bindPOSShop(invoke, id, port, on)
+	})
 	mux.HandleFunc("/api/extensions", func(w http.ResponseWriter, r *http.Request) {
 		if webGate != nil && !webGate.RequireUnlocked(w, r) {
 			return
@@ -95,6 +99,13 @@ func registerExtensionsRoutes(mux *http.ServeMux, cfg StartConfig, webGate *webs
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
+		}
+		// A universal zip is large, and replacing a running extension waits for
+		// that process to exit. The dashboard default write deadline is shorter.
+		if rc := http.NewResponseController(w); rc != nil {
+			deadline := time.Now().Add(5 * time.Minute)
+			_ = rc.SetReadDeadline(deadline)
+			_ = rc.SetWriteDeadline(deadline)
 		}
 		ct := r.Header.Get("Content-Type")
 		if strings.HasPrefix(ct, "multipart/form-data") {

@@ -97,6 +97,71 @@
   border-color: var(--accent);
 }
 
+.guide-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.guide-search-results[hidden] {
+  display: none;
+}
+
+.guide-search-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted, #5c6570);
+}
+
+.guide-search-hit {
+  display: block;
+  width: 100%;
+  text-align: left;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.guide-search-hit:hover,
+.guide-search-hit:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.guide-search-hit-doc {
+  display: block;
+  font-size: 0.72rem;
+  opacity: 0.72;
+  word-break: break-all;
+}
+
+.guide-search-hit-heading {
+  display: block;
+  font-weight: 650;
+}
+
+.guide-search-hit-text {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.guide-search-hit mark {
+  background: rgba(217, 167, 15, 0.35);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+
 .guide-rail-section {
   margin: 0 0 12px;
   border: 1px solid rgba(27, 31, 36, 0.08);

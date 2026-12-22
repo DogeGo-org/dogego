@@ -123,7 +123,9 @@ func walletBIP125Replaceable(pool *mempool.Pool, txid string, blockHeight int64)
 	if err != nil {
 		return "unknown"
 	}
-	if wire.IsBIP125Replaceable(tx) {
+	// Core IsRBFOptIn: an unconfirmed ancestor that signals makes this tx
+	// replaceable as well.
+	if mempoolTxReplaceable(pool, tx) {
 		return "yes"
 	}
 	return "no"

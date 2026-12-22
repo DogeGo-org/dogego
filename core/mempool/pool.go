@@ -45,7 +45,9 @@ type Pool struct {
 	incrementalRelayFeePerKB     uint64 // Core incrementalRelayFee (BIP125 / rolling min after eviction)
 }
 
-const defaultIncrementalRelayFeePerKB = 100_000
+// defaultIncrementalRelayFeePerKB matches Core DEFAULT_INCREMENTAL_RELAY_FEE
+// (RECOMMENDED_MIN_TX_FEE / 100, 0.0001 DOGE/kB).
+const defaultIncrementalRelayFeePerKB = 10_000
 
 func New(max int) *Pool {
 	p := &Pool{max: max, raw: make(map[string][]byte), incrementalRelayFeePerKB: defaultIncrementalRelayFeePerKB}
@@ -297,6 +299,81 @@ func (p *Pool) EntryTime(rpcTxid string) int64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.addedAt[strings.TrimSpace(strings.ToLower(rpcTxid))]
+}
+
+// ExportEntryTimes returns a copy of the entry time of every pooled tx (RPC
+// display txid -> unix seconds), for the mempool dump.
+func (p *Pool) ExportEntryTimes() map[string]int64 {
+	if p == nil {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.addedAt) == 0 {
+		return nil
+	}
+	out := make(map[string]int64, len(p.addedAt))
+	for id, at := range p.addedAt {
+		if at > 0 {
+			out[id] = at
+		}
+	}
+	return out
+}
+
+// RestoreEntryTime gives a pooled tx the entry time it had before a restart
+// (Core AcceptToMemoryPoolWithTime on mempool.dat load), so mempoolexpiry and
+// the time a tx has waited keep counting across restarts. The time only moves
+// earlier: a tx that is already older in this pool keeps its time, and a zero
+// or future value is ignored. It reports whether the time changed.
+func (p *Pool) RestoreEntryTime(rpcTxid string, unixSec int64) bool {
+	if p == nil || unixSec <= 0 || unixSec > time.Now().Unix() {
+		return false
+	}
+	rpcTxid = strings.TrimSpace(strings.TrimPrefix(strings.ToLower(rpcTxid), "0x"))
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.byTxid[rpcTxid]; !ok {
+		return false
+	}
+	if cur, ok := p.addedAt[rpcTxid]; ok && cur > 0 && cur <= unixSec {
+		return false
+	}
+	if p.addedAt == nil {
+		p.addedAt = make(map[string]int64)
+	}
+	p.addedAt[rpcTxid] = unixSec
+	p.bumpChangeSeqLocked()
+	return true
+}
+
+// EntryTimeExpired reports whether a tx that entered the mempool at unixSec is
+// past mempoolexpiry now (Core LoadMempool skips nTime + expiry <= now). An
+// unknown time (zero or negative) is never expired.
+func (p *Pool) EntryTimeExpired(unixSec int64) bool {
+	if p == nil || unixSec <= 0 {
+		return false
+	}
+	p.mu.Lock()
+	expiry := p.expirySec
+	p.mu.Unlock()
+	if expiry <= 0 {
+		return false
+	}
+	return unixSec+expiry <= time.Now().Unix()
+}
+
+// ExportPersistSnapshot collects what a mempool dump stores: raw transactions,
+// prioritisetransaction fee deltas, and entry times.
+func (p *Pool) ExportPersistSnapshot() PersistSnapshot {
+	if p == nil {
+		return PersistSnapshot{}
+	}
+	return PersistSnapshot{
+		Transactions: p.RawBlobs(),
+		FeeDeltas:    p.ExportFeeDeltas(),
+		EntryTimes:   p.ExportEntryTimes(),
+	}
 }
 
 // MaxEntries returns the configured maximum pooled tx count (0 = unlimited).

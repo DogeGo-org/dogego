@@ -67,7 +67,7 @@ func buildUIPanel(info map[string]interface{}) map[string]interface{} {
 						"id": "listproofs", "label": "Search proofs", "method": "listproofs", "icon": "search",
 						"fields": []map[string]interface{}{
 							{"name": "block_hash", "label": "Block hash (optional)", "type": "text", "placeholder": "64-char hex"},
-							{"name": "limit", "label": "Limit", "type": "number", "default": "50"},
+							{"name": "limit", "label": "Limit", "type": "number", "integer": true, "default": "50"},
 						},
 					},
 					{

@@ -30,6 +30,7 @@ DogeGo is **beta** (`version.Beta = true`). It targets Core-compatible behavior 
 - Native `wallet.dat` import (with passphrase for encrypted wallets)
 - HD receive/change keypool like Core's (`keypoolrefill`, `iskeypool`), stored in `wallet.json`
 - Offline mempool policy corpus (58/58) and legacy script tests (1059/1059)
+- Point of Sale catalog extension: till, products, orders, and an optional customer screen
 
 ## Quick smoke test
 

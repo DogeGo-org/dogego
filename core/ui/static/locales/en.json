@@ -699,7 +699,7 @@
     },
     "persistMempool": {
       "label": "Persist mempool on disk (persistmempool)",
-      "help": "Saves unconfirmed txs across restarts. Uses extra disk under the chain folder."
+      "help": "Saves unconfirmed txs and their arrival times across restarts, so the wait timer and the expiry keep counting. Uses extra disk under the chain folder."
     },
     "maxMempool": {
       "label": "Max mempool (MB)",
@@ -727,7 +727,7 @@
     },
     "incrementalRelay": {
       "label": "Incremental relay (koinu/kB)",
-      "help": "Added to the rolling minimum feerate after mempool eviction (-incrementalrelayfee)."
+      "help": "Added to the rolling minimum feerate after mempool eviction, and to the fee a replacement must pay (-incrementalrelayfee). Default 10000 (0.0001 DOGE/kB) if left empty."
     },
     "hardDust": {
       "label": "Hard dust limit (koinu)",
@@ -1350,7 +1350,7 @@
       "menuClose": "Close docs menu",
       "back": "Back",
       "index": "Index",
-      "search": "Search docs…"
+      "search": "Search all docs and sections…"
     },
     "features": {
       "title": "Features & protocol parity",

@@ -11,7 +11,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"dogego/wire"
 )
 
 const persistFileVersion = 2
@@ -30,13 +33,50 @@ type persistFile struct {
 	SavedAt      int64            `json:"saved_at"`
 	Transactions []string         `json:"transactions"`
 	FeeDeltas    map[string]int64 `json:"fee_deltas,omitempty"`
-	DogegoNote   string           `json:"dogego_note,omitempty"`
+	// EntryTimes is optional in both file versions. A build that predates the
+	// field ignores it and reloads every tx with the current time.
+	EntryTimes map[string]int64 `json:"entry_times,omitempty"`
+	DogegoNote string           `json:"dogego_note,omitempty"`
 }
 
 // PersistSnapshot is a mempool dump payload (transactions + Core mapDeltas fee deltas).
 type PersistSnapshot struct {
 	Transactions [][]byte
 	FeeDeltas    map[string]int64
+	// EntryTimes maps RPC display txid to the unix second the tx entered this
+	// node's mempool (Core mempool.dat nTime).
+	EntryTimes map[string]int64
+}
+
+// ReloadPersisted re-admits the transactions of a dump. accept runs the
+// caller's mempool admission and stores the tx in this pool. As in Core
+// LoadMempool, a tx keeps the entry time it had when the dump was written, and
+// a tx that is already past mempoolexpiry is dropped without being admitted.
+// Fee deltas are restored separately with RestoreFeeDeltas.
+func (p *Pool) ReloadPersisted(snap PersistSnapshot, accept func(raw []byte, tx *wire.Tx) error) (loaded, skipped, expired int) {
+	if p == nil || accept == nil {
+		return 0, 0, 0
+	}
+	for _, raw := range snap.Transactions {
+		tx, err := wire.DeserializeTx(raw)
+		if err != nil {
+			skipped++
+			continue
+		}
+		txid := txidDisplayHex(tx.TxHash())
+		enteredAt := snap.EntryTimes[txid]
+		if p.EntryTimeExpired(enteredAt) {
+			expired++
+			continue
+		}
+		if err := accept(raw, tx); err != nil {
+			skipped++
+			continue
+		}
+		p.RestoreEntryTime(txid, enteredAt)
+		loaded++
+	}
+	return loaded, skipped, expired
 }
 
 // SavePersisted writes serialized transactions to path (atomic replace).
@@ -65,7 +105,8 @@ func SavePersistedSnapshot(path string, snap PersistSnapshot) error {
 		SavedAt:      time.Now().Unix(),
 		Transactions: hexes,
 		FeeDeltas:    snap.FeeDeltas,
-		DogegoNote:   "DogeGo JSON mempool dump; fee_deltas mirrors Core mapDeltas; not compatible with Dogecoin Core mempool.dat",
+		EntryTimes:   snap.EntryTimes,
+		DogegoNote:   "DogeGo JSON mempool dump; fee_deltas mirrors Core mapDeltas; entry_times mirrors Core nTime; not compatible with Dogecoin Core mempool.dat",
 	}
 	data, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
@@ -122,5 +163,15 @@ func LoadPersistedSnapshot(path string) (PersistSnapshot, error) {
 	if len(deltas) == 0 {
 		deltas = nil
 	}
-	return PersistSnapshot{Transactions: out, FeeDeltas: deltas}, nil
+	var times map[string]int64
+	for id, at := range pf.EntryTimes {
+		if at <= 0 {
+			continue
+		}
+		if times == nil {
+			times = make(map[string]int64, len(pf.EntryTimes))
+		}
+		times[strings.ToLower(strings.TrimSpace(id))] = at
+	}
+	return PersistSnapshot{Transactions: out, FeeDeltas: deltas, EntryTimes: times}, nil
 }

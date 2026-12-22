@@ -7,6 +7,7 @@ package extensions
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -18,19 +19,19 @@ import (
 
 // InstalledRow is one extension on disk.
 type InstalledRow struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Version      string   `json:"version"`
-	Author       string   `json:"author,omitempty"`
-	Description  string   `json:"description,omitempty"`
-	Homepage     string   `json:"homepage,omitempty"`
-	Repository   string   `json:"repository,omitempty"`
-	EntryType    string   `json:"entry_type"`
-	Builtin      bool     `json:"builtin"`
-	Enabled      bool     `json:"enabled"`
-	Installed    bool     `json:"installed"`
-	Permissions  []string `json:"permissions,omitempty"`
-	Capabilities []string `json:"capabilities,omitempty"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Version        string   `json:"version"`
+	Author         string   `json:"author,omitempty"`
+	Description    string   `json:"description,omitempty"`
+	Homepage       string   `json:"homepage,omitempty"`
+	Repository     string   `json:"repository,omitempty"`
+	EntryType      string   `json:"entry_type"`
+	Builtin        bool     `json:"builtin"`
+	Enabled        bool     `json:"enabled"`
+	Installed      bool     `json:"installed"`
+	Permissions    []string `json:"permissions,omitempty"`
+	Capabilities   []string `json:"capabilities,omitempty"`
 	RPCMethods     []string `json:"rpc_methods,omitempty"`
 	UIPanel        bool     `json:"ui_panel,omitempty"`
 	UIStatusMethod string   `json:"ui_status_method,omitempty"`
@@ -46,24 +47,27 @@ type stateFile struct {
 
 // Manager installs, lists, enables, and runs extensions.
 type Manager struct {
-	mu        sync.Mutex
-	rootDir   string
-	network   string
-	chain     ChainReader
-	builtins  map[string]BuiltinFactory
-	statePath string
-	enabled   map[string]bool
-	active    map[string]Extension
-	host      Host
-	peerExts  *peerExtTable
+	mu             sync.Mutex
+	rootDir        string
+	network        string
+	chain          ChainReader
+	builtins       map[string]BuiltinFactory
+	statePath      string
+	enabled        map[string]bool
+	active         map[string]Extension
+	host           Host
+	peerExts       *peerExtTable
 	catalogURL     string
 	catalogSources []string
+	// httpTransport carries catalog and package downloads. Nil means the default transport.
+	httpTransport  http.RoundTripper
 	activeManifest map[string]Manifest
 	peerOverlays   map[string]peerOverlayEntry
 	// p2pBroadcast relays overlay commands to peers with negotiated protocol (wired from node).
 	p2pBroadcast func(cmd string, payload []byte, excludePeer, protocolID string)
 	// walletCaller runs whitelisted wallet JSON-RPC (wired from node when wallet enabled).
 	walletCaller WalletRPCCaller
+	installMu    sync.Mutex
 }
 
 type peerOverlayEntry struct {
@@ -75,16 +79,16 @@ type peerOverlayEntry struct {
 func NewManager(datadir, network string, chain ChainReader) *Manager {
 	root := filepath.Join(datadir, "extensions")
 	return &Manager{
-		rootDir:   root,
-		network:   strings.ToLower(strings.TrimSpace(network)),
-		chain:     chain,
-		builtins:  make(map[string]BuiltinFactory),
-		statePath: filepath.Join(root, "state.json"),
-		enabled:   make(map[string]bool),
-		active:    make(map[string]Extension),
+		rootDir:        root,
+		network:        strings.ToLower(strings.TrimSpace(network)),
+		chain:          chain,
+		builtins:       make(map[string]BuiltinFactory),
+		statePath:      filepath.Join(root, "state.json"),
+		enabled:        make(map[string]bool),
+		active:         make(map[string]Extension),
 		activeManifest: make(map[string]Manifest),
 		peerOverlays:   make(map[string]peerOverlayEntry),
-		catalogURL: DefaultCatalogURL,
+		catalogURL:     DefaultCatalogURL,
 	}
 }
 
@@ -121,6 +125,7 @@ func (m *Manager) Load() error {
 		}
 	}
 	m.mu.Unlock()
+	m.sweepInstallTemps()
 	for _, id := range toEnable {
 		if err := m.Enable(id); err != nil {
 			applog.Line("extensions", fmt.Sprintf("enable %s failed: %v", id, err))
@@ -202,10 +207,18 @@ func (m *Manager) List() []InstalledRow {
 		if _, ok := seen[id]; ok {
 			continue
 		}
+		// Unpack folders are named install-* and still contain a manifest.
+		// Listing them shows a second copy of the same extension.
+		if !ValidID(id) {
+			continue
+		}
 		dir := filepath.Join(m.rootDir, id)
 		man, err := LoadManifest(dir)
 		if err != nil {
 			out = append(out, InstalledRow{ID: id, Installed: true, Status: "invalid", Error: err.Error()})
+			continue
+		}
+		if man.ID != id {
 			continue
 		}
 		row := manifestRow(man, false, true)

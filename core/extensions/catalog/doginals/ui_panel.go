@@ -126,8 +126,8 @@ func buildUIPanel(info map[string]interface{}) map[string]interface{} {
 						"id": "indexrange", "label": "Backfill L1 heights", "method": "indexrange", "icon": "manage_search",
 						"hint": "Scan up to 5000 blocks per run to catch historical doginals/DRC-20.",
 						"fields": []map[string]interface{}{
-							{"name": "from_height", "label": "From height", "type": "number", "placeholder": "0"},
-							{"name": "to_height", "label": "To height", "type": "number", "placeholder": "1000"},
+							{"name": "from_height", "label": "From height", "type": "number", "integer": true, "placeholder": "0"},
+							{"name": "to_height", "label": "To height", "type": "number", "integer": true, "placeholder": "1000"},
 						},
 					},
 				},

@@ -70,6 +70,11 @@ const extDocs = [
   "extensions/catalog/bbpow/docs/PROTOCOL.md",
   "extensions/catalog/bbpow/docs/PLAIN_ENGLISH.md",
   "extensions/catalog/bbpow/docs/HARD_FORK.md",
+  "extensions/catalog/dogevm/docs/USER_GUIDE.md",
+  "extensions/catalog/dogevm/docs/EXAMPLES.md",
+  "extensions/catalog/pos/docs/USER_GUIDE.md",
+  "extensions/catalog/example-go/docs/README.md",
+  "extensions/catalog/example-wasm/docs/README.md",
 ];
 for (const rel of extDocs) {
   const src = path.join(repoRoot, "core", ...rel.split("/"));
@@ -144,7 +149,7 @@ const sections = [
     id: "extensions",
     title: "Extensions",
     icon: "extension",
-    body: "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, plus authoring guides.",
+    body: "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, DogeVM, Point of Sale, plus authoring guides.",
     links: [
       { label: "Extensions overview", path: "docs/EXTENSIONS.md" },
       { label: "Catalog README", path: "extensions/catalog/README.md" },
@@ -158,6 +163,9 @@ const sections = [
       { label: "BBPoW user guide", path: "extensions/catalog/bbpow/docs/USER_GUIDE.md" },
       { label: "BBPoW protocol", path: "extensions/catalog/bbpow/docs/PROTOCOL.md" },
       { label: "BBPoW plain English", path: "extensions/catalog/bbpow/docs/PLAIN_ENGLISH.md" },
+      { label: "DogeVM user guide", path: "extensions/catalog/dogevm/docs/USER_GUIDE.md" },
+      { label: "DogeVM examples", path: "extensions/catalog/dogevm/docs/EXAMPLES.md" },
+      { label: "Point of Sale user guide", path: "extensions/catalog/pos/docs/USER_GUIDE.md" },
       { label: "Authoring", path: "extensions/catalog/AUTHORING.md" },
       { label: "Building packages", path: "extensions/catalog/BUILDING.md" },
       { label: "Hello world", path: "extensions/catalog/HELLO_WORLD.md" },
@@ -218,5 +226,133 @@ const contentJs =
   ";})(window);\n";
 fs.writeFileSync(path.join(siteRoot, "guide", "content-bundle.js"), contentJs);
 
+// Section index for the guide search. Anchors match assignHeadingIds in docs/js/guide.js.
+function withoutFences(md) {
+  const lines = String(md || "").split("\n");
+  let inFence = false;
+  const out = [];
+  for (const line of lines) {
+    const trim = line.trim();
+    if (trim.startsWith("```") || trim.startsWith("~~~")) {
+      inFence = !inFence;
+      out.push("");
+      continue;
+    }
+    out.push(inFence ? "" : line);
+  }
+  return out.join("\n");
+}
+
+function headingPlain(s) {
+  s = String(s || "").trim().replace(/#+\s*$/, "").trim();
+  let out = "";
+  for (let i = 0; i < s.length; ) {
+    if (s[i] === "[") {
+      const end = s.indexOf("]", i);
+      if (end > i + 1 && s[i + (end - i) + 1] === "(") {
+        const close = s.indexOf(")", end + 1);
+        if (close >= 0) {
+          out += s.slice(i + 1, end);
+          i = close + 1;
+          continue;
+        }
+      }
+    }
+    const ch = s[i];
+    if (ch !== "`" && ch !== "*") out += ch;
+    i += 1;
+  }
+  return out.split(/\s+/).filter(Boolean).join(" ");
+}
+
+function parseHeading(line) {
+  const trim = String(line || "").replace(/[ \t]+$/, "");
+  if (!trim.startsWith("#")) return null;
+  let i = 0;
+  while (i < trim.length && trim[i] === "#") i += 1;
+  if (i === 0 || i > 6) return null;
+  if (i >= trim.length || (trim[i] !== " " && trim[i] !== "\t")) return null;
+  const text = headingPlain(trim.slice(i));
+  if (!text) return null;
+  return { level: i, text };
+}
+
+function headingSlug(text) {
+  const slug = String(text || "").trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug || "section";
+}
+
+function indexMarkdown(docPath, md) {
+  const lines = withoutFences(md).split("\n");
+  const sections = [];
+  for (const line of lines) {
+    const heading = parseHeading(line);
+    if (heading) {
+      sections.push({ heading: heading.text, level: heading.level, text: "" });
+      continue;
+    }
+    if (!sections.length) sections.push({ heading: "", level: 0, text: "" });
+    let plain = line.trim();
+    if (!plain) continue;
+    if (plain.startsWith("|") && plain.split("|").length >= 3) plain = plain.replace(/\|/g, " ");
+    plain = headingPlain(plain);
+    if (!plain) continue;
+    const cur = sections[sections.length - 1];
+    cur.text = cur.text ? cur.text + " " + plain : plain;
+  }
+  let title = "";
+  for (const sec of sections) {
+    if (sec.level === 1 && sec.heading) {
+      title = sec.heading;
+      break;
+    }
+  }
+  if (!title) title = docPath.split("/").pop().replace(/\.md$/i, "");
+  const used = {};
+  const hits = [];
+  const chunk = 900;
+  for (const sec of sections) {
+    let heading = sec.heading;
+    let anchor = "";
+    if (heading) {
+      const slug = headingSlug(heading);
+      const n = used[slug] || 0;
+      used[slug] = n + 1;
+      anchor = n === 0 ? slug : slug + "-" + n;
+    }
+    if (!heading) heading = title;
+    const text = sec.text.trim();
+    const parts = [];
+    if (!text) parts.push("");
+    else {
+      const chars = Array.from(text);
+      for (let i = 0; i < chars.length; i += chunk) {
+        parts.push(chars.slice(i, i + chunk).join(""));
+      }
+    }
+    for (const part of parts) {
+      hits.push({ path: docPath, title, heading, anchor, text: part });
+    }
+  }
+  if (!hits.length) hits.push({ path: docPath, title, heading: title, anchor: "", text: "" });
+  return hits;
+}
+
+const searchHits = [];
+for (const rel of written) {
+  searchHits.push(...indexMarkdown(rel, contentMap[rel] || ""));
+}
+const searchPath = path.join(siteRoot, "guide", "search-index.json");
+fs.writeFileSync(searchPath, JSON.stringify({ hits: searchHits }));
+fs.writeFileSync(
+  path.join(siteRoot, "guide", "search-index.js"),
+  "(function(g){g.DogeGoGuideSearch=" + JSON.stringify(searchHits) + ";})(window);\n"
+);
+
 console.log("synced " + written.length + " markdown files to docs/md/");
 console.log("wrote guide/manifest.json + manifest.js + content-bundle.js (file:// fallback)");
+console.log("wrote guide/search-index.json (" + searchHits.length + " sections)");

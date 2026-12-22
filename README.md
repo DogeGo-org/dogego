@@ -95,7 +95,7 @@ Requires [Go 1.22+](https://go.dev/dl/). All app builds run from **`core/`** (Go
 
 ```powershell
 git clone https://github.com/dogego-org/dogego.git
-cd dogego\DogeGo
+cd dogego\core
 .\build.ps1
 # or: go build -o dogego.exe .\cmd\dogego
 .\dogego.exe

@@ -278,10 +278,14 @@ DNS seeds and public IP port-forwarding **do not** reliably discover two DogeGo 
 - **`maxmempool`**: mempool byte cap in MB (default 300; Core `-maxmempool`).
 - **`dbcache`**: UTXO / chainstate working-set budget in MB (Core `-dbcache`; **0 = auto** from free RAM, also capped by a Linux cgroup memory limit). See [Sync speed & validation](#sync-speed--validation-mainnet).
 - **`ibd_optimize`**: when not `false`, prioritizes headers/bodies during IBD (default on). See [Sync speed & validation](#sync-speed--validation-mainnet).
-- **`mempoolexpiry`**: max transaction age in hours (default 24; Core `-mempoolexpiry`).
-- **`persistmempool`**: when `false`, skip auto load/save of `dogego_mempool.json` (default `true`; `savemempool` / `loadmempool` RPC still work).
+- **`mempoolexpiry`**: max transaction age in hours (default 24; Core `-mempoolexpiry`). The age is the time this node first accepted the tx. That time is saved in `dogego_mempool.json`, so a restart keeps the same clock.
+- **`persistmempool`**: when `false`, skip auto load/save of `dogego_mempool.json` (default `true`; `savemempool` / `loadmempool` RPC still work). The file stores each tx, its fee delta, and its arrival time. On load, a tx whose saved time is already past `mempoolexpiry` is dropped. `loadmempool` reports that count as `expired`. Times are written on a clean shutdown and on `savemempool`. After a crash, restored times come from the last save. `importmempool` stamps the current time.
+- **`minrelaytxfee`**: minimum feerate to accept and relay a tx (koinu/kB in JSON, default **100000** = 0.001 DOGE/kB; Core `-minrelaytxfee`).
+- **`incrementalrelayfee`**: added to the rolling minimum after the mempool evicts, and to the fee a replacement must pay (koinu/kB in JSON, default **10000** = 0.0001 DOGE/kB; Core `-incrementalrelayfee`). Wallet `bumpfee` still raises the rate by at least 0.001 DOGE/kB, the same wallet increment Dogecoin Core uses.
+- **Miner floor**: blocks this node builds (`getblocktemplate`, solo `mine`, `generatetoaddress`) leave out a package that pays less than **0.01 DOGE/kB**, the same default as Core `-blockmintxfee`. A child that pays enough for itself and its unconfirmed parent can still get both mined. There is no `blockmintxfee` setting. Core also reserves 27 kB of each block for older coins regardless of fee. DogeGo does not have that area, so a low-fee tx that spends an old coin can stay out of a DogeGo block when Core might still include it.
+- **Standard transactions**: mainnet rejects non-standard txs. Reboot testnet relays and mines them, as Dogecoin Core does. Consensus checks, min relay, the soft dust fee, sigop limits, and script verification still apply on both networks. There is no `acceptnonstdtxn` setting.
 - **Dust policy** (same three options as Dogecoin Core 1.14.6+; see [Dust policy](#dust-policy)):
-  - **`harddustlimit`**: outputs below this are non-standard and never relayed (koinu in JSON, default **100000** = 0.001 DOGE; CLI `-harddustlimit=0.001` in DOGE).
+  - **`harddustlimit`**: outputs below this are non-standard. Mainnet rejects the tx. Reboot testnet accepts non-standard txs, so this check is skipped there (koinu in JSON, default **100000** = 0.001 DOGE; CLI `-harddustlimit=0.001` in DOGE).
   - **`dustlimit`**: soft dust limit. Every spendable output below it adds this amount to the minimum relay fee (koinu in JSON, default **1000000** = 0.01 DOGE; CLI `-dustlimit=0.01`).
   - **`discardthreshold`**: wallet only. Sends below it are refused and smaller change is added to the fee (koinu in JSON, default **1000000** = 0.01 DOGE; CLI `-discardthreshold=0.01`). Must be at least `dustlimit`; startup fails otherwise, like Core.
 - **`-reindex-chainstate`** (CLI only, full node): wipe the UTXO chainstate and rebuild it from the stored block bodies on disk, keeping blocks, headers and indexes (Core `-reindex-chainstate`). It is one-shot: an in-app restart does not repeat it. Without CLI access, create an empty file named `reindex-chainstate` in `<datadir>/<network>/` and restart.
@@ -293,11 +297,11 @@ DogeGo follows Dogecoin Core's dust rules, not Bitcoin Core's fee-based `-dustre
 
 | Option | CLI (DOGE) | `dogecoinconf.json` (koinu) | Default | Effect |
 |--------|------------|-----------------------------|---------|--------|
-| Hard dust limit | `-harddustlimit=0.001` | `"harddustlimit": 100000` | 0.001 DOGE | A spendable output below this makes the tx non-standard: reject `dust` (code -26). |
+| Hard dust limit | `-harddustlimit=0.001` | `"harddustlimit": 100000` | 0.001 DOGE | A spendable output below this makes the tx non-standard: reject `dust` (code -26) on mainnet. Reboot testnet accepts non-standard txs, so this reject is skipped there. |
 | Soft dust limit | `-dustlimit=0.01` | `"dustlimit": 1000000` | 0.01 DOGE | Each spendable output below this adds the limit to the required fee. A tx that pays less is rejected as `rate limited free transaction`. |
 | Discard threshold | `-discardthreshold=0.01` | `"discardthreshold": 1000000` | 0.01 DOGE | Wallet only: `sendtoaddress` / `fundrawtransaction` refuse outputs below it (`Transaction amount too small`) and give smaller change to the fee instead of creating it. |
 
-OP_RETURN outputs (including PQ commitments) are never dust. Example: sending **0.005 DOGE** is refused by the wallet; a hand-built tx with a 0.005 DOGE output must pay at least min relay fee + 0.01 DOGE to relay. CLI flags override the file. The same three fields are in **Settings → Mempool relay policy**; restart after saving.
+OP_RETURN outputs (including PQ commitments) are never dust. Example: sending **0.005 DOGE** is refused by the wallet; a hand-built tx with a 0.005 DOGE output must pay at least min relay fee + 0.01 DOGE to relay. The soft dust fee applies on mainnet and on reboot testnet. CLI flags override the file. The same three fields are in **Settings → Mempool relay policy**; restart after saving.
 
 ## Live soak residue (operator-owned)
 
@@ -464,7 +468,7 @@ Nothing installs until you click. There is no silent background Setup run on det
 
 Use **Settings → Services → Restart node** for config-only restarts without upgrading.
 
-**Publishing releases:** push a tag `v*` (for example `v0.1.2-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
+**Publishing releases:** push a tag `v*` (for example `v0.1.3-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
 
 After any upgrade, hard-refresh the browser (**Ctrl+Shift+R**) so the dashboard loads new static assets.
 

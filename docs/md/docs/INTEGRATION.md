@@ -166,7 +166,7 @@ dogego-live full sequence: [CORE_SIDE_BY_SIDE_WORKFLOWS.md](CORE_SIDE_BY_SIDE_WO
 
 - **Protocol:** DogeGo follows **Dogecoin Core mainnet consensus rules** (no protocol forks). Storage, RPC subset, and operator surface may differ; see [INTENTIONAL_DIFFERENCES.md](INTENTIONAL_DIFFERENCES.md) and ROADMAP **Dogecoin protocol lock**.
 - Storage is **not** Core `blocks/` + `chainstate/` - see [INTENTIONAL_DIFFERENCES.md](INTENTIONAL_DIFFERENCES.md).
-- Mempool persist is **`dogego_mempool.json`**, not `mempool.dat`.
+- Mempool persist is **`dogego_mempool.json`**, not `mempool.dat`. The file stores each tx, its fee delta, and its arrival time, so the mempool age and the expiry survive a restart.
 - Wallet is **`wallet.json`**, not Core `wallet.dat` on disk - but **`dogego_importwalletdat`** migrates from Core `wallet.dat` (native BDB read; encrypted via `options.passphrase`; Core `dumpwallet` fallback when `core_rpc_addr` is set). See [WALLET.md](WALLET.md).
 - Some RPCs return extra **`dogego_*`** fields or notes; treat them as diagnostic, not Core-stable.
 - **`getpeerinfo`** rows include **`bip152_hb_to`** / **`bip152_hb_from`** when BIP152 high-bandwidth mode is negotiated on that link (Core-shaped; DogeGo caps HB peers at 3). Operator probe: `scripts/core_bip152_probe.ps1` or `GET /api/core-bip152-probe` (included in reboottestnet E2E runbooks and `GET /api/core-end-to-end-probe`).

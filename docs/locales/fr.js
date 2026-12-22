@@ -72,7 +72,7 @@
   },
   "demo": {
     "aria": "Aperçu interactif du tableau de bord DogeGo",
-    "updateBanner": "Mise à jour disponible - DogeGo <strong>0.1.2</strong> sur GitHub Releases",
+    "updateBanner": "Mise à jour disponible - DogeGo <strong>0.1.3</strong> sur GitHub Releases",
     "full": "complet",
     "mainnet": "mainnet",
     "english": "English",
@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> ou <code>./dogego node -network mainnet</code>",
     "step3Title": "Ouvrir le tableau de bord",
     "step3Body": "Navigateur sur <code>localhost:2013</code>. Le premier lancement ouvre l'assistant de configuration.",
-    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.2-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
+    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.3-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "En cours",
     "logAria": "Journal de démarrage du nœud",
     "lines": [
-      "DogeGo 0.1.2-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
+      "DogeGo 0.1.3-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  assistant de config au premier lancement",
       "JSON-RPC  http://127.0.0.1:22555/  (auth cookie si activée)",
@@ -425,6 +425,11 @@
         "id": "dogego.bbpow",
         "title": "BBPoW research",
         "body": "Recherche testnet uniquement : engagements Bitcoin SHA-256 comme signal de sécurité Dogecoin. Ni AuxPoW, ni consensus mainnet."
+      },
+      "pos": {
+        "id": "dogego.pos",
+        "title": "Point de vente",
+        "body": "Caisse sur ce nœud. Ajoutez des produits et des catégories, avec une image facultative. Till et Orders se mettent à jour tout seuls. Ouvrez un écran client avec un QR code, et choisissez un bouton de paiement par portefeuille ou le QR code seul. Chaque vente reçoit une nouvelle adresse du portefeuille. Mainnet + testnet."
       }
     }
   },
@@ -704,7 +709,7 @@
       },
       "extensions": {
         "cap": "Extensions",
-        "doge": "Catalogue (Doginals, ZK L2, RadioDoge, DogeOS, BBPoW)",
+        "doge": "Catalogue (Doginals, ZK L2, RadioDoge, DogeVM, DogeOS, BBPoW, Point de vente)",
         "core": "Non disponible"
       },
       "spvMode": {
@@ -916,7 +921,7 @@
   "footer": {
     "tagline": "Nœud Dogecoin complet bien plus rapide, écrit en Go et opéré depuis votre navigateur.",
     "uaLabel": "User-agent P2P",
-    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.2-beta(votre-note)/</code>",
+    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.3-beta(votre-note)/</code>",
     "productHeading": "Produit",
     "productFullnode": "Nœud complet",
     "productRoadmap": "Roadmap",
@@ -931,7 +936,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Ports et réseaux",
-    "copyright": "DogeGo v0.1.2-beta · Nœud Dogecoin · dogego.org",
+    "copyright": "DogeGo v0.1.3-beta · Nœud Dogecoin · dogego.org",
     "disclaimer": "Les règles mainnet suivent Dogecoin Core (pas de forks de protocole). DogeGo Core est un code séparé, avec un stockage Go natif. Auto-certification facultative via l'onglet Docs (section Fonctions) / dogego cert live-soak.",
     "devDocs": "Documentation",
     "devCredits": "Remerciements"

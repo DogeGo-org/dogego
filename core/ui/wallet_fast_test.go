@@ -31,6 +31,13 @@ func testWalletFastSetup(t *testing.T) (StartConfig, string, []byte) {
 		t.Fatal(err)
 	}
 	t.Cleanup(w.CloseTxDB)
+	// The mempool effect cache is keyed by wallet pointer and pool size for two
+	// seconds. A new test wallet can land on a freed wallet's address, so start
+	// each test with an empty cache.
+	walletMempoolEffectCache.Lock()
+	walletMempoolEffectCache.key = ""
+	walletMempoolEffectCache.res = walletMempoolEffectResult{}
+	walletMempoolEffectCache.Unlock()
 	addr := w.Address()
 	_, payload, err := chain.Base58CheckDecode(addr)
 	if err != nil {

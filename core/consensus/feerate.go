@@ -15,8 +15,21 @@ import (
 // DefaultMinRelayTxFeePerKB matches Core DEFAULT_MIN_RELAY_TX_FEE (RECOMMENDED_MIN_TX_FEE / 10).
 const DefaultMinRelayTxFeePerKB = KoinuPerCoin / 1000
 
-// DefaultIncrementalRelayFeePerKB matches Core DEFAULT_INCREMENTAL_RELAY_FEE for BIP125 replacements.
-const DefaultIncrementalRelayFeePerKB = DefaultMinRelayTxFeePerKB
+// DefaultIncrementalRelayFeePerKB matches Core DEFAULT_INCREMENTAL_RELAY_FEE
+// (RECOMMENDED_MIN_TX_FEE / 100, 0.0001 DOGE/kB). It prices BIP125 replacements
+// and the rolling mempool minimum after eviction.
+const DefaultIncrementalRelayFeePerKB = RecommendedMinTxFee / 100
+
+// DefaultWalletIncrementalRelayFeePerKB matches Core WALLET_INCREMENTAL_RELAY_FEE
+// (RECOMMENDED_MIN_TX_FEE / 10, 0.001 DOGE/kB). The wallet bumps by more than
+// the node minimum so a replacement still relays through peers that run a
+// higher incremental rate.
+const DefaultWalletIncrementalRelayFeePerKB = RecommendedMinTxFee / 10
+
+// DefaultBlockMinTxFeePerKB matches Core DEFAULT_BLOCK_MIN_TX_FEE
+// (RECOMMENDED_MIN_TX_FEE, 0.01 DOGE/kB): the lowest package feerate a block
+// template includes.
+const DefaultBlockMinTxFeePerKB = RecommendedMinTxFee
 
 // ErrMinRelayFee is returned when a transaction fee is below the minimum relay rate.
 var ErrMinRelayFee = errors.New("consensus: transaction fee below minimum relay fee")

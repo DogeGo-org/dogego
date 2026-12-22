@@ -201,8 +201,10 @@ func (s *SubprocessExtension) stopLocked() error {
 		case <-done:
 		case <-time.After(3 * time.Second):
 		}
-		s.bridge.Close()
 	}
+	// Close the reader only after the process exits. Close waits for the stdout
+	// reader, and that reader stays blocked while an extension such as Point of
+	// Sale is still running after dogego_on_disable.
 	if s.stdin != nil {
 		_ = s.stdin.Close()
 	}
@@ -223,6 +225,9 @@ func (s *SubprocessExtension) stopLocked() error {
 	}
 	forceKillExtensionBinary(extDir, binName)
 	killStaleSubprocess(dataDir)
+	if s.bridge != nil {
+		s.bridge.Close()
+	}
 
 	s.alive = false
 	s.cmd = nil

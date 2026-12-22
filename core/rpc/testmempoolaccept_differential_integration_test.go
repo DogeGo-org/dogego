@@ -8,6 +8,7 @@ package rpc
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -43,10 +44,10 @@ func TestExecTestMempoolAcceptDifferentialVectors(t *testing.T) {
 			}
 			paths := mempoolAcceptPathsForTemplate(v.Template, fix)
 			net := consensus.FixtureNetwork(fix.Net)
-			var row map[string]interface{}
-			if policyOnly[v.Template] {
-				row = testMempoolAcceptPolicyRow(pool, paths, fix.Raw, net, v.Template)
-			} else {
+			accept := func(net chain.Network) map[string]interface{} {
+				if policyOnly[v.Template] {
+					return testMempoolAcceptPolicyRow(pool, paths, fix.Raw, net, v.Template)
+				}
 				hexParam, err := json.Marshal([]string{hex.EncodeToString(fix.Raw)})
 				if err != nil {
 					t.Fatal(err)
@@ -59,11 +60,42 @@ func TestExecTestMempoolAcceptDifferentialVectors(t *testing.T) {
 				if !ok || len(rows) != 1 {
 					t.Fatalf("unexpected result type %T", res)
 				}
-				row = rows[0]
+				return rows[0]
 			}
-			assertMempoolAcceptRow(t, row, v.WantAccept, v.WantRejectReason)
+			// The corpus records Core's standard policy (fRequireStandard = true).
+			// Testnet does not require standard transactions, so a vector that is
+			// rejected only for standardness is checked twice: testnet must not
+			// give that reason, and mainnet must.
+			if !v.WantAccept && !net.RequireStandard() && mempoolVectorWantsStandardReject(t, pool, paths, fix.Raw, net, v.WantRejectReason) {
+				row := accept(net)
+				if got, _ := row["reject-reason"].(string); got == v.WantRejectReason {
+					t.Fatalf("testnet rejected a non-standard tx for standardness (%q)", got)
+				}
+				net = chain.MainnetDogecoin
+			}
+			assertMempoolAcceptRow(t, accept(net), v.WantAccept, v.WantRejectReason)
 		})
 	}
+}
+
+// mempoolVectorWantsStandardReject reports whether the reject reason a vector
+// expects is the one the standard policy gives for raw. A tx that also breaks
+// a consensus rule is rejected for that rule on every network and is not a
+// standardness vector.
+func mempoolVectorWantsStandardReject(t *testing.T, pool *mempool.Pool, paths *DataPaths, raw []byte, net chain.Network, wantReject string) bool {
+	t.Helper()
+	tx, err := wire.DeserializeTx(raw)
+	if err != nil {
+		return false
+	}
+	strict := newMempoolAdmission(pool, nil, nil, nil, paths, net)
+	strict.AcceptNonStandard = false
+	stdErr := strict.CheckStandard(tx)
+	if !errors.Is(stdErr, consensus.ErrNonStandardTx) {
+		return false
+	}
+	got := consensus.MempoolRejectReason(stdErr)
+	return got == wantReject || strings.HasPrefix(got, wantReject)
 }
 
 func assertMempoolAcceptRow(t *testing.T, row map[string]interface{}, wantAccept bool, wantReject string) {

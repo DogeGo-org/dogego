@@ -14,12 +14,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" href="/app.css?v=accent2" as="style" />
-  <link rel="preload" href="/app.js?v=lists1" as="script" />
+  <link rel="preload" href="/app.css?v=pos3" as="style" />
+  <link rel="preload" href="/app.js?v=pos3" as="script" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- display=block: never paint the ligature names ("search", "close") while the icon font loads. -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/app.css?v=accent2" />
+  <link rel="stylesheet" href="/app.css?v=pos3" />
   <style>
     /* Show boot splash on first paint without hiding DOM shell */
     html.boot-pending { background: #0c0e12; }
@@ -1380,16 +1380,17 @@
         <div class="subpanel" data-mp-panel="transactions" role="tabpanel" hidden>
           <div class="card card-wide">
             <h2>Pending transactions</h2>
+            <p class="label" id="mp-tx-count-line">Accepted and orphan transactions waiting in this node.</p>
             <p class="label" id="mp-sync-note" hidden></p>
             <div class="search-bar-compact" style="margin-bottom:10px">
               <span class="material-icons-round ov-search-icon" aria-hidden="true">search</span>
               <input type="search" class="rpc-filter-input" id="mp-tx-filter" placeholder="Filter by txid…" autocomplete="off" />
             </div>
-            <p class="label">Click a row to open in BlockStep.</p>
+            <p class="label">Click a row to open in BlockStep. In mempool is how long this node has held the tx. Hover a badge to see why it was set.</p>
             <div class="table-scroll rpc-table-wrap">
               <table class="data" id="mp-tx-table">
-                <thead><tr><th>#</th><th>Txid</th><th>vsize</th><th>Fee rate</th></tr></thead>
-                <tbody id="mp-tx-body"><tr><td colspan="4" data-doge-wait data-doge-wait-compact data-doge-wait-msg="Loading mempool transactions…"></td></tr></tbody>
+                <thead><tr><th>#</th><th>Txid</th><th>Flags</th><th>vsize</th><th>Fee</th><th>Fee rate</th><th>In mempool</th></tr></thead>
+                <tbody id="mp-tx-body"><tr><td colspan="7" data-doge-wait data-doge-wait-compact data-doge-wait-msg="Loading mempool transactions…"></td></tr></tbody>
               </table>
             </div>
           </div>
@@ -1404,6 +1405,42 @@
             <div class="metric-card metric-card-modern">
               <div class="metric-card-head"><h3>Incremental</h3><div class="stat stat-sm" id="mp-incr">...</div></div>
               <p class="label">BIP125 / eviction</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Effective min</h3><div class="stat stat-sm" id="mp-policy-minfee">...</div></div>
+              <p class="label">Admission floor now</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Miner floor
+                <button type="button" class="help-btn" tabindex="0" data-help="Dogecoin Core miners, and the blocks this node builds, leave out transactions paying less than this by default (-blockmintxfee). It is ten times the relay minimum, so a transaction can be accepted here and still not be mined. A child that pays enough for itself and its parent gets both mined.">?</button>
+              </h3><div class="stat stat-sm" id="mp-miner-floor">...</div></div>
+              <p class="label">DOGE/kB to be mined</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Expiry</h3><div class="stat stat-sm" id="mp-expiry">...</div></div>
+              <p class="label">Hours until drop</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Full RBF</h3><div class="stat stat-sm" id="mp-fullrbf">...</div></div>
+              <p class="label">Replace without opt-in</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Non-standard txs
+                <button type="button" class="help-btn" tabindex="0" data-help="Mainnet only accepts standard transaction types. Testnet also relays and mines non-standard ones, as Dogecoin Core does, so new script types can be tested. Consensus rules, fees and signature checks apply on both networks.">?</button>
+              </h3><div class="stat stat-sm" id="mp-nonstandard">...</div></div>
+              <p class="label">Rejected on mainnet, accepted on testnet</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Max mempool</h3><div class="stat stat-sm" id="mp-maxmempool">...</div></div>
+              <p class="label">Byte cap</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Orphans</h3><div class="stat stat-sm" id="mp-orphans">...</div></div>
+              <p class="label">Waiting for parents</p>
+            </div>
+            <div class="metric-card metric-card-modern">
+              <div class="metric-card-head"><h3>Total fees</h3><div class="stat stat-sm" id="mp-total-fee">...</div></div>
+              <p class="label">DOGE in this mempool</p>
             </div>
           </div>
           <div class="card card-wide mp-policy-card">
@@ -1450,7 +1487,8 @@
                 <span class="material-icons-round" aria-hidden="true">close</span>
               </button>
             </div>
-            <input type="search" id="docs-search" class="guide-rail-search" placeholder="Search docs…" data-i18n-placeholder="pages.docs.search" autocomplete="off">
+            <input type="search" id="docs-search" class="guide-rail-search" placeholder="Search all docs and sections…" data-i18n-placeholder="pages.docs.search" autocomplete="off">
+            <div id="docs-search-results" class="guide-search-results" hidden></div>
             <div id="docs-rail-sections"></div>
           </aside>
           <div class="guide-stage">
@@ -3297,7 +3335,7 @@
               <div class="form-field"><label for="st-minrelay"><span data-i18n="field.minRelay.label">Min relay fee (koinu/kB)</span>
                 <button type="button" class="help-btn" tabindex="0" data-i18n-help="field.minRelay.help">?</button></label><input id="st-minrelay" type="number" min="0" placeholder="100000 = 0.001 DOGE" /></div>
               <div class="form-field"><label for="st-incrementalrelay"><span data-i18n="field.incrementalRelay.label">Incremental relay (koinu/kB)</span>
-                <button type="button" class="help-btn" tabindex="0" data-i18n-help="field.incrementalRelay.help">?</button></label><input id="st-incrementalrelay" type="number" min="0" placeholder="100000; can raise min relay" /></div>
+                <button type="button" class="help-btn" tabindex="0" data-i18n-help="field.incrementalRelay.help">?</button></label><input id="st-incrementalrelay" type="number" min="0" placeholder="10000; can raise min relay" /></div>
             </div>
             <div class="settings-row2">
               <div class="form-field"><label for="st-harddust"><span data-i18n="field.hardDust.label">Hard dust limit (koinu)</span>
@@ -3729,4 +3767,4 @@
   <script defer src="/wallet_tools.js?v=report2"></script>
   <script defer src="/section-help.js?v=sectionhelp2"></script>
   <script defer src="/settings_lists.js?v=lists1"></script>
-  <script defer src="/app.js?v=lists1"></script>
+  <script defer src="/app.js?v=pos3"></script>

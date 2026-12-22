@@ -85,7 +85,7 @@ func GuideMenu() []GuideMenuSection {
 			ID:    "extensions",
 			Title: "Extensions",
 			Icon:  "extension",
-			Body:  "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, plus authoring guides.",
+			Body:  "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, DogeVM, Point of Sale, plus authoring guides.",
 			Links: []GuideMenuLink{
 				{Label: "Extensions overview", Path: "docs/EXTENSIONS.md"},
 				{Label: "Catalog README", Path: "extensions/catalog/README.md"},
@@ -99,6 +99,9 @@ func GuideMenu() []GuideMenuSection {
 				{Label: "BBPoW user guide", Path: "extensions/catalog/bbpow/docs/USER_GUIDE.md"},
 				{Label: "BBPoW protocol", Path: "extensions/catalog/bbpow/docs/PROTOCOL.md"},
 				{Label: "BBPoW plain English", Path: "extensions/catalog/bbpow/docs/PLAIN_ENGLISH.md"},
+				{Label: "DogeVM user guide", Path: "extensions/catalog/dogevm/docs/USER_GUIDE.md"},
+				{Label: "DogeVM examples", Path: "extensions/catalog/dogevm/docs/EXAMPLES.md"},
+				{Label: "Point of Sale user guide", Path: "extensions/catalog/pos/docs/USER_GUIDE.md"},
 				{Label: "Authoring", Path: "extensions/catalog/AUTHORING.md"},
 				{Label: "Building packages", Path: "extensions/catalog/BUILDING.md"},
 				{Label: "Hello world", Path: "extensions/catalog/HELLO_WORLD.md"},

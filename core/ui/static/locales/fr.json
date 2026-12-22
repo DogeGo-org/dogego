@@ -783,7 +783,7 @@
     },
     "persistMempool": {
       "label": "Persister la mempool sur disque (persistmempool)",
-      "help": "Enregistre les tx non confirmées entre les redémarrages. Utilise de l'espace disque supplémentaire dans le dossier de chaîne."
+      "help": "Enregistre les tx non confirmées et leur heure d'arrivée entre les redémarrages, pour que le minuteur d'attente et l'expiration continuent. Utilise de l'espace disque supplémentaire dans le dossier de chaîne."
     },
     "maxMempool": {
       "label": "Mempool max (Mo)",
@@ -815,7 +815,7 @@
     },
     "incrementalRelay": {
       "label": "Relais incrémental (koinu/ko)",
-      "help": "Ajouté au taux de frais minimum glissant après éviction de la mempool (-incrementalrelayfee)."
+      "help": "Ajouté au taux de frais minimum glissant après éviction de la mempool, et aux frais qu'un remplacement doit payer (-incrementalrelayfee). Par défaut 10000 (0,0001 DOGE/ko) si le champ est vide."
     },
     "hardDust": {
       "label": "Limite dust stricte (koinu)",

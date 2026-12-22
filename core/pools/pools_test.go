@@ -65,7 +65,7 @@ func TestIdentifyCoinbaseByAddressAndTag(t *testing.T) {
 		Vout: []wire.TxOut{{Value: 1, PkScript: chain.P2PKHScriptFromPubKeyHash([20]byte{1, 2, 3})}},
 	}
 	a3 := IdentifyCoinbase(cb3, 0x1e, 0x16)
-	if a3.Name != "litecoinpool.org" || a3.Method != "tag" || a3.Address == "" {
+	if a3.Name != "LitecoinPool.org" || a3.Method != "tag" || a3.Address == "" {
 		t.Fatalf("tag attribution: %+v", a3)
 	}
 
@@ -77,5 +77,39 @@ func TestIdentifyCoinbaseByAddressAndTag(t *testing.T) {
 	a4 := IdentifyCoinbase(cb4, 0x1e, 0x16)
 	if a4.Identified() || a4.Label() != Unidentified || a4.Address == "" {
 		t.Fatalf("unidentified: %+v", a4)
+	}
+}
+
+func TestKnownPayoutAddressesSoloPoolAndLitecoinPool(t *testing.T) {
+	cases := []struct {
+		addr string
+		name string
+	}{
+		{"DEpg8iNpocZvN8qAa6f5viHvTELsD6Xvdw", "SoloPool.eu"},
+		{"DMr31kgb3rWbgT9h7d7iPaqFjVPxheWM38", "LitecoinPool.org"},
+		{"DQyfNhuqN9mseL9YmgW8Sh7GNDjUn6oC1R", "MARA Pool"},
+		{"D6ky4yKHHtovSQ56JwkiYbHcdbuf94Mko6", "LuxxPool"},
+		{"DEFnXEd7mkqi6Pn81ytshqupbX2JF9xiqx", "Hash700"},
+		{"DA8T57DUuUjrMTQUG6Ax9BuKNxeo6HXkbk", "LSoftware DMCC"},
+	}
+	for _, c := range cases {
+		ver, h160, err := chain.Base58CheckDecode(c.addr)
+		if err != nil {
+			t.Fatalf("%s: %v", c.addr, err)
+		}
+		if ver != 0x1e {
+			t.Fatalf("%s version %x", c.addr, ver)
+		}
+		if got := PoolForAddress(c.addr); got != c.name {
+			t.Fatalf("%s pool %q want %q", c.addr, got, c.name)
+		}
+		cb := &wire.Tx{
+			Vin:  []wire.TxIn{{Script: []byte{0x03, 0x01, 0x02, 0x03}}},
+			Vout: []wire.TxOut{{Value: 1, PkScript: chain.P2PKHScriptFromPubKeyHash(h160)}},
+		}
+		a := IdentifyCoinbase(cb, 0x1e, 0x16)
+		if a.Name != c.name || a.Method != "address" || a.Address != c.addr {
+			t.Fatalf("%s attribution: %+v", c.addr, a)
+		}
 	}
 }

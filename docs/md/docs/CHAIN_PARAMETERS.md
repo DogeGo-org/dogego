@@ -54,6 +54,7 @@ Default when unset: **`testnet`** (`config/merge.go`, `config/validate.go`, CLI)
 | Genesis block hash | `1a91e3dace36…` | `d5d619f8be02…` |
 | P2PKH prefix | `D` (0x1e) | `T` (0x41) |
 | `RelaxedPoW` | `false` | `false` (real scrypt PoW; same as Core reboot testnet) |
+| Standard mempool txs | required (non-standard rejected) | not required (non-standard accepted, same as Core `fRequireStandard = false`) |
 
 **Mainnet DNS seeds.** `ParamsFor(MainnetDogecoin)` queries [`seed.dogego.org`](https://seed.dogego.org) and `seed.thedogego.org` first, then the Core hostnames `seed.multidoge.org`, `seed2.multidoge.org`, and `seed.dogecoin.org`. Extra `"dnsseed"` hostnames from `dogecoinconf.json` are appended after that list (deduped, `chain.WithDNSSeeds`). Test: `chain/params_dns_test.go` (`TestMainnetDNSSeedsIncludeDogecoinOrg`).
 

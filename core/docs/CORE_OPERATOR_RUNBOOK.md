@@ -292,6 +292,8 @@ During deep IBD DogeGo still **suppresses inv/tx fetch** until chainActive is wi
 
 If the tab is empty at the live tip, check `dogego_mempool_tip_reached`, `ibd_active`, and `mempool_txs` on `/api/summary`. A hole at the frontier can keep IBD focus on and hold the pool at 0 until the gap closes.
 
+The Transactions list shows fee, fee rate, wait time, RBF (including a signal inherited from an unconfirmed parent), and Stuck when a tx is below the 0.01 DOGE/kB miner floor. Mainnet rejects non-standard txs. Reboot testnet accepts them. See [OPERATOR.md](OPERATOR.md) for `incrementalrelayfee`, mempool persist, and the miner floor.
+
 ### Analytics empty (24h minted, charts)
 
 **24h minted (scan)** is a live coinbase scan of stored raw blocks near the tip. It does **not** need txindex or a full analytics index. During body download (or deep connect) the API serves a **light** response and omits minted so getdata is not starved - the KPI shows **Waiting for sync**.

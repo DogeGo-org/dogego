@@ -199,7 +199,7 @@ func BuildUI(snap map[string]interface{}) map[string]interface{} {
 						"id": "deposit", "label": "Deposit: DogeGo to DogecoinVM", "icon": "south", "method": "deposit", "params_as": "object", "refresh_ui": true,
 						"run_label": "Deposit",
 						"fields": []map[string]interface{}{
-							{"name": "amount", "label": "Amount (DOGE)", "type": "text", "required": true},
+							{"name": "amount", "label": "Amount (DOGE)", "type": "number", "required": true, "placeholder": "0.00"},
 							{"name": "preview", "label": "Preview only", "type": "checkbox"},
 						},
 					},
@@ -207,7 +207,7 @@ func BuildUI(snap map[string]interface{}) map[string]interface{} {
 						"id": "withdraw", "label": "Withdraw: DogecoinVM to DogeGo", "icon": "north", "method": "withdraw", "params_as": "object", "refresh_ui": true,
 						"run_label": "Withdraw",
 						"fields": []map[string]interface{}{
-							{"name": "amount", "label": "Amount (DOGE)", "type": "text", "required": true},
+							{"name": "amount", "label": "Amount (DOGE)", "type": "number", "required": true, "placeholder": "0.00"},
 							{"name": "to", "label": "Dogecoin payout address (blank uses this address)", "type": "text"},
 							{"name": "preview", "label": "Preview only", "type": "checkbox"},
 						},
@@ -226,7 +226,7 @@ func BuildUI(snap map[string]interface{}) map[string]interface{} {
 						"run_label": "Build link",
 						"fields": []map[string]interface{}{
 							{"name": "address", "label": "Address", "type": "text", "required": true},
-							{"name": "amount", "label": "Amount DOGE", "type": "text"},
+							{"name": "amount", "label": "Amount DOGE", "type": "number", "placeholder": "0.00"},
 							{"name": "label", "label": "Label", "type": "text"},
 							{"name": "message", "label": "Message", "type": "text"},
 						},
@@ -236,7 +236,7 @@ func BuildUI(snap map[string]interface{}) map[string]interface{} {
 						"run_label": "Send",
 						"fields": []map[string]interface{}{
 							{"name": "to", "label": "To", "type": "text", "required": true},
-							{"name": "amount", "label": "Amount DOGE", "type": "text", "required": true},
+							{"name": "amount", "label": "Amount DOGE", "type": "number", "required": true, "placeholder": "0.00"},
 						},
 					},
 				},
@@ -250,7 +250,7 @@ func BuildUI(snap map[string]interface{}) map[string]interface{} {
 						"run_label": "Save",
 						"fields": []map[string]interface{}{
 							{"name": "api_base_url", "label": "API base URL", "type": "text", "default": api},
-							{"name": "poll_seconds", "label": "Refresh every (seconds)", "type": "number", "default": cfg.PollSeconds},
+							{"name": "poll_seconds", "label": "Refresh every (seconds)", "type": "number", "integer": true, "default": cfg.PollSeconds},
 							{"name": "metrics_enabled", "label": "Keep the dashboard updating", "type": "checkbox", "default": cfg.MetricsEnabled},
 						},
 					},

@@ -1241,6 +1241,14 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 			"markdown": string(b),
 		})
 	})
+	mux.HandleFunc("/api/docs/search", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(map[string]any{"hits": DocSearchIndex()})
+	})
 
 	mux.HandleFunc("/api/openrpc.json", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -1659,7 +1667,10 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 				}
 			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			_ = json.NewEncoder(w).Encode(MempoolDetailForAPIWithStore(cfg.Pool, lim, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), utxoCacheLive(cfg), peerFeeFilterMaxKoinu(cfg), cfg.OrphanTxSizes))
+			detail := MempoolDetailForAPIWithStore(cfg.Pool, lim, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), utxoCacheLive(cfg), peerFeeFilterMaxKoinu(cfg), cfg.OrphanTxSizes)
+			attachMempoolWalletFlags(cfg, detail)
+			attachMempoolNetworkPolicy(cfg, detail)
+			_ = json.NewEncoder(w).Encode(detail)
 			return
 		}
 		live.writeMempool(w)

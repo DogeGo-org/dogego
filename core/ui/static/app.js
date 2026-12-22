@@ -6470,6 +6470,111 @@
 
   let mpTxCache = [];
   let mpTxFilter = "";
+  let mpWaitTimer = 0;
+  let mpPolicyExpiryH = 24;
+  let mpPolicyBlockMinFee = 0.01;
+
+  function formatMempoolFeeDOGE(v) {
+    if (v == null || v === "") return "...";
+    const n = Number(v);
+    if (Number.isNaN(n)) return String(v);
+    return n.toFixed(8).replace(/\.?0+$/, "") + " DOGE";
+  }
+
+  function formatMempoolWait(sec) {
+    const n = Math.max(0, Math.floor(Number(sec) || 0));
+    if (n < 60) return n + "s";
+    if (n < 3600) return Math.floor(n / 60) + "m " + (n % 60) + "s";
+    const h = Math.floor(n / 3600);
+    const m = Math.floor((n % 3600) / 60);
+    if (h < 48) return h + "h " + m + "m";
+    return Math.floor(h / 24) + "d " + (h % 24) + "h";
+  }
+
+  function mempoolTxAgeSec(t) {
+    const at = Number(t && t.time);
+    if (!isFinite(at) || at <= 0) return null;
+    return Math.max(0, Math.floor(Date.now() / 1000) - at);
+  }
+
+  // The node decides why a tx may not confirm (dogego_wait). The page only
+  // turns that reason into a badge and a hover explanation.
+  function mempoolTxWaitReason(t) {
+    if (!t) return "";
+    if (t.orphan) return "orphan";
+    return String(t.dogego_wait || "");
+  }
+
+  function mempoolWaitReasonText(reason) {
+    const floor = formatRelayDOGE(mpPolicyBlockMinFee);
+    switch (reason) {
+      case "orphan":
+        return "A parent transaction is missing on this node, so it cannot be mined until the parent arrives.";
+      case "expiring":
+        return "Close to mempool expiry. This node drops a transaction after " + mpPolicyExpiryH + " hours.";
+      case "low_fee":
+        return "Pays under " + floor + ", counting any child that pays for it. Miners on Dogecoin Core defaults leave these out of their blocks.";
+      case "below_min":
+        return "Below this node's current minimum fee. It is first to be dropped if the mempool fills up.";
+      case "slow":
+        return "Waiting over an hour with a fee miners accept. Dogecoin targets one block a minute, so this is unusually long.";
+      default:
+        return "";
+    }
+  }
+
+  function mempoolBadge(cls, icon, label, title) {
+    const tip = title ? " title=\"" + escHtml(title) + "\"" : "";
+    return "<span class=\"mp-badge " + cls + "\"" + tip + "><span class=\"material-icons-round\" aria-hidden=\"true\">" + icon + "</span>" + escHtml(label) + "</span>";
+  }
+
+  function mempoolTxFlags(t) {
+    const bits = [];
+    if (t && (t["bip125-replaceable"] === true || t["bip125-replaceable"] === "yes")) {
+      const why = t.dogego_rbf_inherited
+        ? "An unconfirmed parent signals replace-by-fee (BIP125). Replacing the parent removes this transaction too."
+        : "Signals replace-by-fee (BIP125). The sender can replace it with a version that pays a higher fee.";
+      bits.push(mempoolBadge("mp-badge-rbf", "published_with_changes", "RBF", why));
+    }
+    if (t && t.wallet === "sent") bits.push(mempoolBadge("mp-badge-sent", "north_east", "Sent", "Spends a coin from this node's wallet."));
+    if (t && t.wallet === "received") bits.push(mempoolBadge("mp-badge-recv", "south_west", "Received", "Pays an address of this node's wallet."));
+    const reason = mempoolTxWaitReason(t);
+    if (reason === "orphan") {
+      bits.push(mempoolBadge("mp-badge-orphan", "link_off", "Orphan", mempoolWaitReasonText(reason)));
+    } else if (reason === "slow") {
+      bits.push(mempoolBadge("mp-badge-slow", "schedule", "Slow", mempoolWaitReasonText(reason)));
+    } else if (reason) {
+      bits.push(mempoolBadge("mp-badge-stuck", "hourglass_bottom", "Stuck", mempoolWaitReasonText(reason)));
+    }
+    return bits.length ? "<div class=\"mp-flags\">" + bits.join("") + "</div>" : "<span class=\"label\">...</span>";
+  }
+
+  function mempoolRowsHaveDetail(rows) {
+    return Array.isArray(rows) && rows.some((t) => t && (t.fee_rate != null || t.fee_known === true || t.wallet || t["bip125-replaceable"] === true));
+  }
+
+  function mergeMempoolOverlayRows(prev, overlay) {
+    const byId = {};
+    (prev || []).forEach((t) => {
+      const id = String((t && (t.txid || t.hash)) || "").toLowerCase();
+      if (id) byId[id] = t;
+    });
+    return (overlay || []).map((t) => {
+      const id = String((t && (t.txid || t.hash)) || "").toLowerCase();
+      const old = id ? byId[id] : null;
+      return old ? Object.assign({}, old, t, {
+        fees: old.fees || t.fees,
+        fee: old.fee != null ? old.fee : t.fee,
+        fee_rate: old.fee_rate != null ? old.fee_rate : t.fee_rate,
+        fee_known: old.fee_known != null ? old.fee_known : t.fee_known,
+        wallet: old.wallet || t.wallet,
+        dogego_rbf_inherited: old.dogego_rbf_inherited || t.dogego_rbf_inherited,
+        "bip125-replaceable": old["bip125-replaceable"] != null ? old["bip125-replaceable"] : t["bip125-replaceable"],
+        dogego_wait: old.dogego_wait || t.dogego_wait,
+        time: t.time || old.time,
+      }) : t;
+    });
+  }
 
   function renderMempoolTxRows(txs, filter) {
     const q = String(filter || "").trim().toLowerCase();
@@ -6478,15 +6583,36 @@
       return !q || id.includes(q);
     });
     if (!rows.length) {
-      return "<tr><td colspan=\"4\" class=\"label\">" + (q ? "No matching transactions" : "No unconfirmed transactions in the mempool") + "</td></tr>";
+      return "<tr><td colspan=\"7\" class=\"label\">" + (q ? "No matching transactions" : "No unconfirmed transactions in the mempool") + "</td></tr>";
     }
-    return rows.slice(0, 200).map((t, i) => {
+    return rows.map((t, i) => {
       const id = t.txid || t.hash || "...";
       const sized = t.vsize != null ? t.vsize : t.size;
       const vs = sized != null ? sized : "...";
-      const fee = t.fees && t.fees.base != null ? formatRelayDOGE(t.fees.base) : "...";
-      return "<tr class=\"mp-tx-row\" data-txid=\"" + escHtml(id) + "\" title=\"Open in BlockStep\"><td>" + (i + 1) + "</td><td class=\"mono\">" + escHtml(id) + "</td><td>" + vs + "</td><td>" + fee + "</td></tr>";
+      const age = mempoolTxAgeSec(t);
+      const fee = t.fee_known && t.fee != null ? formatMempoolFeeDOGE(t.fee) : (t.fees && t.fee_known && t.fees.base != null ? formatMempoolFeeDOGE(t.fees.base) : "...");
+      const rate = t.fee_known && t.fee_rate != null ? formatRelayDOGE(t.fee_rate) : "...";
+      const wait = t.orphan ? "parent" : (age != null ? formatMempoolWait(age) : "...");
+      const walletCls = t.wallet ? " mp-wallet" : "";
+      return "<tr class=\"mp-tx-row" + walletCls + "\" data-txid=\"" + escHtml(id) + "\" title=\"Open in BlockStep\"><td>" + (i + 1) + "</td><td class=\"mono\">" + escHtml(id) + "</td><td>" + mempoolTxFlags(t) + "</td><td>" + vs + "</td><td>" + fee + "</td><td>" + rate + "</td><td class=\"mp-wait\" data-time=\"" + (t.time || "") + "\">" + wait + "</td></tr>";
     }).join("");
+  }
+
+  function tickMempoolWaitCells() {
+    const cells = document.querySelectorAll("#mp-tx-body .mp-wait[data-time]");
+    cells.forEach((cell) => {
+      const at = Number(cell.getAttribute("data-time"));
+      if (!isFinite(at) || at <= 0) return;
+      cell.textContent = formatMempoolWait(Math.max(0, Math.floor(Date.now() / 1000) - at));
+    });
+  }
+
+  function ensureMempoolWaitTimer() {
+    if (mpWaitTimer) return;
+    mpWaitTimer = setInterval(() => {
+      if (!isPanelActive("mempool")) return;
+      tickMempoolWaitCells();
+    }, 1000);
   }
 
   function bindMempoolTxRows() {
@@ -6501,7 +6627,7 @@
   }
 
   async function loadMempoolDetail() {
-    const r = await fetchAPI("/api/mempool?limit=500", 12000);
+    const r = await fetchAPI("/api/mempool?limit=10000", 20000);
     if (!r.ok) return null;
     return r.json();
   }
@@ -6544,6 +6670,29 @@
       setMetricFeeStat($("mp-minrelay"), mp.mempoolminfee != null ? mp.mempoolminfee : mp.minrelaytxfee);
       setMetricFeeStat($("mp-config-minrelay"), mp.minrelaytxfee);
       setMetricFeeStat($("mp-incr"), mp.incrementalrelayfee);
+      setMetricFeeStat($("mp-policy-minfee"), mp.mempoolminfee != null ? mp.mempoolminfee : mp.minrelaytxfee);
+      mpPolicyExpiryH = Number(mp.mempoolexpiry) > 0 ? Number(mp.mempoolexpiry) : 24;
+      if (Number(mp.dogego_blockmintxfee) > 0) mpPolicyBlockMinFee = Number(mp.dogego_blockmintxfee);
+      setMetricFeeStat($("mp-miner-floor"), mpPolicyBlockMinFee);
+      if ($("mp-expiry")) $("mp-expiry").textContent = String(mpPolicyExpiryH) + " h";
+      if ($("mp-fullrbf")) $("mp-fullrbf").textContent = mp.fullrbf ? "on" : "off";
+      if ($("mp-nonstandard") && mp.dogego_requirestandard != null) {
+        $("mp-nonstandard").textContent = mp.dogego_requirestandard ? "rejected" : "accepted";
+      }
+      if ($("mp-maxmempool")) {
+        const cap = Number(mp.maxmempool);
+        $("mp-maxmempool").textContent = isFinite(cap) && cap > 0 ? (cap / 1000000).toFixed(0) + " MB" : "...";
+      }
+      if ($("mp-orphans")) {
+        const oc = Number(mp.dogego_orphan_tx_count != null ? mp.dogego_orphan_tx_count : mp.orphan_transactions_total) || 0;
+        const maxO = Number(mp.dogego_max_orphan_tx) || 0;
+        $("mp-orphans").textContent = maxO > 0 ? oc + " / " + maxO : String(oc);
+      }
+      if ($("mp-total-fee")) {
+        const tf = Number(mp.total_fee);
+        $("mp-total-fee").textContent = isFinite(tf) ? formatMempoolFeeDOGE(tf) : "...";
+        if (mp.dogego_total_fee_note) $("mp-total-fee").title = String(mp.dogego_total_fee_note);
+      }
     }
     if ($("mp-paused")) $("mp-paused").textContent = paused ? "paused" : "active";
     if (!overlay && $("mp-feefilter")) {
@@ -6584,9 +6733,11 @@
           if (el) el.textContent = formatRelayDOGE(pct[i]);
         });
         if (feeGrid) feeGrid.hidden = false;
+        const anyPct = pct.some((v) => Number(v) > 0);
         if (pctLine) {
-          pctLine.textContent =
-            "Feerate spread: " + pct.map((v) => formatRelayDOGE(v)).join(" · ");
+          pctLine.textContent = anyPct
+            ? "Feerate spread: " + pct.map((v) => formatRelayDOGE(v)).join(" · ")
+            : (Number(mp.size) > 0 ? "Feerate percentiles appear when prevouts resolve for the waiting transactions." : "No waiting transactions to score.");
         }
       } else {
         if (feeGrid) feeGrid.hidden = true;
@@ -6627,12 +6778,37 @@
     const staleEmpty = overlay && !countsFresh && (!txs || txs.length === 0) && mpTxCache && mpTxCache.length && Number(size) === 0;
     const keepRows = countsOnly || staleEmpty || (overlay && Number(size) > 0 && (!txs || txs.length === 0) && mpTxCache && mpTxCache.length);
     if (!light && !keepRows) {
-      const next = countsFresh && Number(size) === 0 ? [] : (txs || []);
+      let next = countsFresh && Number(size) === 0 ? [] : (txs || []);
+      const orphans = Array.isArray(mp.orphan_transactions) ? mp.orphan_transactions : [];
+      if (orphans.length) {
+        const seen = {};
+        next.forEach((t) => { if (t && t.txid) seen[String(t.txid).toLowerCase()] = true; });
+        orphans.forEach((t) => {
+          const id = String((t && t.txid) || "").toLowerCase();
+          if (id && !seen[id]) next = next.concat([t]);
+        });
+      }
+      if (overlay && mempoolRowsHaveDetail(mpTxCache) && next.length && !mempoolRowsHaveDetail(next)) {
+        if (mpTxCache.length > next.length && Number(size) >= mpTxCache.length) {
+          next = mpTxCache;
+        } else {
+          next = mergeMempoolOverlayRows(mpTxCache, next);
+        }
+      }
       mpTxCache = next;
       const tbody = $("mp-tx-body");
       if (tbody) {
         tbody.innerHTML = renderMempoolTxRows(next, mpTxFilter);
         bindMempoolTxRows();
+        ensureMempoolWaitTimer();
+      }
+      const countLine = $("mp-tx-count-line");
+      if (countLine) {
+        const total = Number(mp.transactions_total != null ? mp.transactions_total : size) || next.length;
+        const shown = next.length;
+        countLine.textContent = shown === total
+          ? shown + " pending transaction" + (shown === 1 ? "" : "s") + " on this node."
+          : "Showing " + shown + " of " + total + " pending transactions on this node.";
       }
     } else if (light) {
       const tbody = $("mp-tx-body");
@@ -9771,10 +9947,12 @@
     bindDocsMarkdownLinks();
     filterDocsSections();
     void enrichDocsDIPsSection();
-    // Same first view as dogego.org/guide/: the documentation index is open.
-    if (!docsDefaultOpened && !currentDocPath && manifest.default_path) {
+    // A #docs?path=&h= link opens that file and section. Otherwise the index.
+    if (applyDocsDeepLink()) {
       docsDefaultOpened = true;
-      void openEmbeddedDoc(manifest.default_path, "", { quiet: true });
+    } else if (!docsDefaultOpened && !currentDocPath && manifest.default_path) {
+      docsDefaultOpened = true;
+      void openEmbeddedDoc(manifest.default_path, "", { quiet: true, preserveHash: true });
     } else if (currentDocPath) {
       markDocsActiveLink(currentDocPath);
     }
@@ -9801,7 +9979,7 @@
     (sec.links || []).forEach((link) => {
       const li = document.createElement("li");
       const a = document.createElement("a");
-      a.href = "#docs";
+      a.href = "#" + docsLocationHash(link.path || "", "");
       a.setAttribute("data-path", link.path || "");
       a.innerHTML =
         '<span class="material-icons-round guide-link-icon" aria-hidden="true">description</span>' +
@@ -10047,6 +10225,10 @@
   async function handleDocsMarkdownLink(basePath, href) {
     if (href.startsWith("#")) {
       scrollDocAnchor(href);
+      if (currentDocPath) {
+        const next = docsLocationHash(currentDocPath, href);
+        if ((location.hash || "") !== "#" + next) history.replaceState(null, "", "#" + next);
+      }
       return;
     }
     try {
@@ -10102,6 +10284,10 @@
         const stage = viewer.closest(".guide-stage") || viewer;
         stage.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+      if (!opts.preserveHash && currentDocPath) {
+        const next = docsLocationHash(currentDocPath, anchor);
+        if ((location.hash || "") !== "#" + next) history.replaceState(null, "", "#" + next);
+      }
     } catch (e) {
       renderDocsLoadError(body, e.message || String(e), e.data || null);
     }
@@ -10141,8 +10327,177 @@
     });
   }
 
-  // One query filters both the docs menu (link label, path, section title/body)
-  // and the concept cards below the viewer.
+  function docsLocationHash(path, anchor) {
+    let s = "docs?path=" + encodeURIComponent(path || "");
+    const h = String(anchor || "").replace(/^#/, "");
+    if (h) s += "&h=" + encodeURIComponent(h);
+    return s;
+  }
+
+  function readDocsDeepLink() {
+    const raw = (location.hash || "").replace(/^#/, "");
+    if (!raw.startsWith("docs?")) return null;
+    const params = new URLSearchParams(raw.slice("docs?".length));
+    const path = params.get("path") || "";
+    if (!path) return null;
+    return { path, anchor: params.get("h") || "" };
+  }
+
+  function applyDocsDeepLink() {
+    const deep = readDocsDeepLink();
+    if (!deep) return false;
+    const anchor = deep.anchor ? "#" + deep.anchor : "";
+    const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(deep.anchor) : String(deep.anchor).replace(/[^a-zA-Z0-9_-]/g, "");
+    if (currentDocPath === deep.path && (!deep.anchor || ($("docs-md-body") && $("docs-md-body").querySelector("#" + esc)))) {
+      if (deep.anchor) scrollDocAnchor(anchor);
+      return true;
+    }
+    void openEmbeddedDoc(deep.path, anchor, { preserveHash: true, quiet: !deep.anchor });
+    return true;
+  }
+
+  let docsSearchHits = null;
+  let docsSearchLoad = null;
+
+  function loadDocsSearch() {
+    if (docsSearchHits) return Promise.resolve(docsSearchHits);
+    if (docsSearchLoad) return docsSearchLoad;
+    docsSearchLoad = fetch("/api/docs/search", { cache: "no-store" })
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then((data) => {
+        docsSearchHits = (data && data.hits) || [];
+        return docsSearchHits;
+      })
+      .catch(() => {
+        docsSearchHits = [];
+        return docsSearchHits;
+      });
+    return docsSearchLoad;
+  }
+
+  function docsSnippetAround(text, terms) {
+    text = String(text || "");
+    const lower = text.toLowerCase();
+    let at = -1;
+    terms.forEach((t) => {
+      const i = lower.indexOf(t);
+      if (i >= 0 && (at < 0 || i < at)) at = i;
+    });
+    if (at < 0) return text.slice(0, 160);
+    const start = Math.max(0, at - 48);
+    const end = Math.min(text.length, at + 120);
+    let s = text.slice(start, end).trim();
+    if (start > 0) s = "…" + s;
+    if (end < text.length) s += "…";
+    return s;
+  }
+
+  function docsTermEsc(t) {
+    return String(t || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  // Short words must match a whole word so "of" does not hit "off".
+  function docsBlobHasTerm(blob, t) {
+    if (!t) return false;
+    if (t.length >= 4) return blob.indexOf(t) >= 0;
+    return new RegExp("(^|[^\\p{L}\\p{N}_])" + docsTermEsc(t) + "($|[^\\p{L}\\p{N}_])", "iu").test(blob);
+  }
+
+  function docsHighlightTerms(text, terms) {
+    let html = escapeHtml(text);
+    terms.forEach((t) => {
+      if (!t) return;
+      const re = t.length >= 4
+        ? new RegExp("(" + docsTermEsc(t) + ")", "ig")
+        : new RegExp("(^|[^\\p{L}\\p{N}_])(" + docsTermEsc(t) + ")(?=$|[^\\p{L}\\p{N}_])", "igu");
+      html = html.replace(re, t.length >= 4 ? "<mark>$1</mark>" : "$1<mark>$2</mark>");
+    });
+    return html;
+  }
+
+  function renderDocsSearch(q) {
+    const box = $("docs-search-results");
+    if (!box) return;
+    q = String(q || "").trim().toLowerCase();
+    const terms = q.split(/\s+/).filter((t) => t.length > 0);
+    if (q.length < 2) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = "<p class=\"guide-search-status\">Searching…</p>";
+    loadDocsSearch().then((hits) => {
+      if (($("docs-search") && $("docs-search").value || "").trim().toLowerCase() !== q) return;
+      const ranked = [];
+      (hits || []).forEach((hit) => {
+        const blob = ((hit.path || "") + " " + (hit.title || "") + " " + (hit.heading || "") + " " + (hit.text || "")).toLowerCase();
+        for (let i = 0; i < terms.length; i++) {
+          if (!docsBlobHasTerm(blob, terms[i])) return;
+        }
+        const heading = (hit.heading || "").toLowerCase();
+        const title = (hit.title || "").toLowerCase();
+        let score = 0;
+        if (docsBlobHasTerm(heading, q) || heading.indexOf(q) >= 0) score += 50;
+        if (docsBlobHasTerm(title, q) || title.indexOf(q) >= 0) score += 20;
+        if ((hit.path || "").toLowerCase().indexOf(q) >= 0) score += 10;
+        terms.forEach((t) => {
+          if (docsBlobHasTerm(heading, t)) score += 8;
+          if (docsBlobHasTerm((hit.text || "").toLowerCase(), t)) score += 1;
+        });
+        ranked.push({ hit, score });
+      });
+      ranked.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        const ap = a.hit.path + "#" + a.hit.anchor;
+        const bp = b.hit.path + "#" + b.hit.anchor;
+        return ap < bp ? -1 : ap > bp ? 1 : 0;
+      });
+      const seen = new Set();
+      const picked = [];
+      ranked.forEach((row) => {
+        const key = row.hit.path + "#" + (row.hit.anchor || "");
+        if (seen.has(key)) return;
+        seen.add(key);
+        picked.push(row.hit);
+      });
+      const shown = picked.slice(0, 40);
+      if (!shown.length) {
+        box.innerHTML = "<p class=\"guide-search-status\">No matching section.</p>";
+        return;
+      }
+      const status = document.createElement("p");
+      status.className = "guide-search-status";
+      status.textContent = shown.length < picked.length
+        ? "Showing " + shown.length + " of " + picked.length + " sections"
+        : picked.length + (picked.length === 1 ? " section" : " sections");
+      box.innerHTML = "";
+      box.appendChild(status);
+      shown.forEach((hit) => {
+        const a = document.createElement("a");
+        a.className = "guide-search-hit";
+        a.href = "#" + docsLocationHash(hit.path || "", hit.anchor || "");
+        const snippet = docsSnippetAround(hit.text || "", terms);
+        a.innerHTML =
+          "<span class=\"guide-search-hit-doc\">" + escapeHtml(hit.path || "") + "</span>" +
+          "<span class=\"guide-search-hit-heading\">" + docsHighlightTerms(hit.heading || hit.title || "", terms) + "</span>" +
+          (snippet ? "<span class=\"guide-search-hit-text\">" + docsHighlightTerms(snippet, terms) + "</span>" : "");
+        a.addEventListener("click", (ev) => {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+          ev.preventDefault();
+          docsPathHistory.length = 0;
+          void openEmbeddedDoc(hit.path || "", hit.anchor ? "#" + hit.anchor : "");
+          setDocsTocOpen(false);
+        });
+        box.appendChild(a);
+      });
+    });
+  }
+
+  // One query filters the docs menu and searches every embedded document section.
   function filterDocsSections() {
     const q = ($("docs-search") && $("docs-search").value || "").trim().toLowerCase();
     document.querySelectorAll("#docs-sections .guide-section").forEach((sec) => {
@@ -10167,6 +10522,7 @@
       });
       sec.hidden = !!(q && !any);
     });
+    renderDocsSearch(q);
   }
 
   function escapeHtml(s) {
@@ -12348,6 +12704,10 @@
     const raw = (location.hash || "#overview").replace(/^#/, "");
     if (raw.startsWith("send?")) {
       applyPaymentDeepLink(raw);
+      return;
+    }
+    if (raw.startsWith("docs?")) {
+      showTab("docs", { preserveHash: true });
       return;
     }
     const parts = raw.split("/");
@@ -15679,6 +16039,7 @@
   async function runExtensionTool(ext, tool, form) {
     const extId = ext && ext.id;
     if (!extId || !tool || !tool.method) return;
+    if (!await extAskConfirm(tool)) return;
     const params = Array.isArray(tool.params) ? tool.params.slice() : [];
     if (!params.length) {
       const jsonFields = { proof_json: 1, payload: 1, payload_json: 1, backup_json: 1 };
@@ -15723,7 +16084,7 @@
           else params.push(boolVal);
           return;
         }
-        if (field.type === "number") {
+        if (field.type === "number" || field.type === "range") {
           let n = 0;
           if (raw === "" && field.default != null) n = Number(field.default);
           else if (raw !== "") n = Number(raw);
@@ -15759,13 +16120,59 @@
         return;
       }
       const raw = (el.value || "").trim();
-      if (field.type === "number") {
+      if (field.type === "number" || field.type === "range") {
         obj[field.name] = raw === "" ? (field.default != null ? Number(field.default) : 0) : Number(raw);
         return;
       }
       obj[field.name] = raw;
     });
     return obj;
+  }
+
+  function extNumberIsInteger(field) {
+    if (!field) return false;
+    return field.integer === true || field.integer === "true" || field.step === 1 || field.step === "1";
+  }
+
+  // Keep extension amount boxes to digits and one decimal point (up to 8 places,
+  // the same precision as a Dogecoin amount). Integer fields keep digits only.
+  // type=number still accepts letters such as "e", so these stay type=text.
+  function sanitizeExtNumber(raw, integer) {
+    let v = String(raw == null ? "" : raw);
+    v = integer ? v.replace(/[^0-9]/g, "") : v.replace(/[^0-9.]/g, "");
+    if (!integer) {
+      const dot = v.indexOf(".");
+      if (dot >= 0) {
+        v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "");
+        if (v.length - dot - 1 > 8) v = v.slice(0, dot + 9);
+      }
+    }
+    return v;
+  }
+
+  function bindExtNumberInput(input, integer) {
+    input.inputMode = integer ? "numeric" : "decimal";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("pattern", integer ? "[0-9]*" : "[0-9]*([.][0-9]{0,8})?");
+    const clean = () => {
+      const next = sanitizeExtNumber(input.value, integer);
+      if (next === input.value) return;
+      const pos = input.selectionStart;
+      input.value = next;
+      if (pos != null) {
+        const p = Math.min(next.length, pos);
+        try { input.setSelectionRange(p, p); } catch (_) { /* some inputs reject a range */ }
+      }
+    };
+    input.addEventListener("beforeinput", (e) => {
+      if (e.inputType !== "insertText" && e.inputType !== "insertCompositionText") return;
+      const data = e.data || "";
+      if (!data) return;
+      if (integer ? /[^0-9]/.test(data) : /[^0-9.]/.test(data)) e.preventDefault();
+    });
+    input.addEventListener("input", clean);
+    input.addEventListener("blur", clean);
   }
 
   function renderExtensionField(field) {
@@ -15791,6 +16198,11 @@
       const meta = document.createElement("div");
       meta.className = "field-hint";
       meta.textContent = field.hint || "Choose a file (sent as base64).";
+      const imageField = String(field.accept || "").indexOf("image/") >= 0;
+      const shot = document.createElement("img");
+      shot.className = "ext-file-preview";
+      shot.alt = "";
+      shot.hidden = true;
       fileInput.addEventListener("change", () => {
         const f = fileInput.files && fileInput.files[0];
         if (!f) {
@@ -15798,12 +16210,16 @@
           ctHidden.value = "";
           nameHidden.value = "";
           meta.textContent = field.hint || "Choose a file (sent as base64).";
+          shot.hidden = true;
+          shot.removeAttribute("src");
           return;
         }
         if (f.size > 4 * 1024 * 1024) {
           meta.textContent = "File too large (max 4 MiB).";
           fileInput.value = "";
           hidden.value = "";
+          shot.hidden = true;
+          shot.removeAttribute("src");
           return;
         }
         const reader = new FileReader();
@@ -15814,18 +16230,123 @@
           ctHidden.value = f.type || "application/octet-stream";
           nameHidden.value = f.name || "";
           meta.textContent = f.name + " · " + Math.round(f.size / 1024) + " KiB · " + (f.type || "file");
+          if (imageField && dataUrl.indexOf("data:image/") === 0) {
+            shot.src = dataUrl;
+            shot.hidden = false;
+          }
         };
         reader.onerror = () => {
           meta.textContent = "Failed to read file.";
           hidden.value = "";
+          shot.hidden = true;
+          shot.removeAttribute("src");
         };
         reader.readAsDataURL(f);
       });
-      wrap.append(lab, fileInput, hidden, ctHidden, nameHidden, meta);
+      if (imageField) wrap.append(lab, fileInput, hidden, ctHidden, nameHidden, shot, meta);
+      else wrap.append(lab, fileInput, hidden, ctHidden, nameHidden, meta);
       return wrap;
     } else if (field.type === "textarea") {
       input = document.createElement("textarea");
       input.rows = field.rows || 4;
+    } else if (field.type === "dropdown") {
+      wrap.className = "ext-tool-field ext-drop-field";
+      const title = document.createElement("div");
+      title.className = "ext-choice-label";
+      title.textContent = field.label || field.name;
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = field.name;
+      hidden.className = "ext-choice-value ext-drop-value";
+      const opts = field.options || [];
+      let initial = field.default != null ? String(field.default) : "";
+      if (!initial && opts.length) {
+        const first = opts[0];
+        initial = String(first.value != null ? first.value : first);
+      }
+      hidden.value = initial;
+      wrap._dropOptions = opts;
+      const box = document.createElement("div");
+      box.className = "ext-drop";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ext-drop-btn";
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      const menu = document.createElement("div");
+      menu.className = "ext-drop-menu";
+      menu.hidden = true;
+      const search = document.createElement("input");
+      search.type = "search";
+      search.className = "ext-modern-input ext-drop-search";
+      search.placeholder = "Search";
+      search.setAttribute("aria-label", "Search " + (field.label || field.name));
+      const list = document.createElement("div");
+      list.className = "ext-drop-list";
+      list.setAttribute("role", "listbox");
+      function labelFor(value) {
+        for (let i = 0; i < opts.length; i++) {
+          const opt = opts[i];
+          const v = String(opt.value != null ? opt.value : opt);
+          if (v === value) return opt.label != null ? String(opt.label) : v;
+        }
+        return value || "Choose";
+      }
+      function paintButton() {
+        btn.textContent = labelFor(hidden.value);
+      }
+      function paintList(query) {
+        const q = String(query || "").trim().toLowerCase();
+        list.textContent = "";
+        let shown = 0;
+        opts.forEach((opt) => {
+          const value = String(opt.value != null ? opt.value : opt);
+          const label = opt.label != null ? String(opt.label) : value;
+          if (q && label.toLowerCase().indexOf(q) < 0 && value.toLowerCase().indexOf(q) < 0) return;
+          shown++;
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "ext-drop-option" + (value === hidden.value ? " active" : "");
+          item.setAttribute("role", "option");
+          item.textContent = label;
+          item.addEventListener("click", () => {
+            hidden.value = value;
+            paintButton();
+            menu.hidden = true;
+            btn.setAttribute("aria-expanded", "false");
+            hidden.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          list.appendChild(item);
+        });
+        if (!shown) {
+          const empty = document.createElement("p");
+          empty.className = "field-hint";
+          empty.textContent = "No match.";
+          list.appendChild(empty);
+        }
+      }
+      btn.addEventListener("click", () => {
+        const open = menu.hidden;
+        menu.hidden = !open;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          search.value = "";
+          paintList("");
+          search.focus();
+        }
+      });
+      search.addEventListener("input", () => paintList(search.value));
+      paintButton();
+      menu.append(search, list);
+      box.append(btn, menu);
+      wrap.append(title, hidden, box);
+      if (field.hint) {
+        const hint = document.createElement("p");
+        hint.className = "field-hint";
+        hint.textContent = field.hint;
+        wrap.appendChild(hint);
+      }
+      return wrap;
     } else if (field.type === "select") {
       wrap.className = "ext-tool-field ext-choice-field";
       const title = document.createElement("div");
@@ -15904,6 +16425,39 @@
         wrap.appendChild(hint);
       }
       return wrap;
+    } else if (field.type === "range") {
+      input = document.createElement("input");
+      input.type = "range";
+      input.min = field.min != null ? String(field.min) : "0";
+      input.max = field.max != null ? String(field.max) : "360";
+      input.step = "1";
+      input.className = "accent-hue ext-hue";
+      input.name = field.name;
+      const presetHue = field.default != null ? field.default : field.value;
+      if (presetHue != null) input.value = presetHue;
+      const row = document.createElement("div");
+      row.className = "ext-hue-row";
+      row.appendChild(input);
+      if (field.preview === "hue") {
+        const chip = document.createElement("span");
+        chip.className = "ext-hue-preview";
+        chip.setAttribute("aria-hidden", "true");
+        const paintHue = () => {
+          chip.style.background = huePreviewHex(input.value);
+        };
+        input.addEventListener("input", paintHue);
+        paintHue();
+        row.appendChild(chip);
+      }
+      lab.appendChild(row);
+      wrap.appendChild(lab);
+      if (field.hint) {
+        const hint = document.createElement("p");
+        hint.className = "field-hint";
+        hint.textContent = field.hint;
+        wrap.appendChild(hint);
+      }
+      return wrap;
     } else if (field.type === "password" || field.name === "passphrase" || field.name === "password") {
       input = document.createElement("input");
       input.type = "password";
@@ -15912,8 +16466,9 @@
       field.type = "password";
     } else {
       input = document.createElement("input");
-      input.type = field.type === "number" ? "number" : "text";
+      input.type = "text";
       input.className = "ext-modern-input";
+      if (field.type === "number") bindExtNumberInput(input, extNumberIsInteger(field));
     }
     input.name = field.name;
     if (field.placeholder && input.placeholder !== undefined) input.placeholder = field.placeholder;
@@ -15933,12 +16488,42 @@
     return wrap;
   }
 
+  function huePreviewHex(hue) {
+    const h = ((Number(hue) || 0) % 360 + 360) % 360;
+    const s = 0.78;
+    const l = 0.52;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hk = h / 360;
+    const chan = (t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      let v = p;
+      if (t < 1 / 6) v = p + (q - p) * 6 * t;
+      else if (t < 1 / 2) v = q;
+      else if (t < 2 / 3) v = p + (q - p) * (2 / 3 - t) * 6;
+      return Math.round(v * 255);
+    };
+    const hex = (n) => ("0" + n.toString(16)).slice(-2);
+    return "#" + hex(chan(hk + 1 / 3)) + hex(chan(hk)) + hex(chan(hk - 1 / 3));
+  }
+
   function syncExtensionChoiceField(host, fieldName, value) {
     if (!host || !fieldName) return;
     const hidden = host.querySelector("input.ext-choice-value[name=\"" + fieldName + "\"]");
     if (!hidden) return;
     const v = value != null ? String(value) : "";
     hidden.value = v;
+    const dropBtn = hidden.parentElement && hidden.parentElement.querySelector(".ext-drop-btn");
+    if (dropBtn) {
+      const opts = hidden.parentElement && hidden.parentElement._dropOptions;
+      dropBtn.textContent = v || "Choose";
+      if (Array.isArray(opts)) {
+        const hit = opts.find((opt) => String(opt.value != null ? opt.value : opt) === v);
+        if (hit) dropBtn.textContent = hit.label != null ? String(hit.label) : v;
+      }
+      return;
+    }
     const grid = hidden.parentElement && hidden.parentElement.querySelector(".ext-choice-grid");
     if (!grid) return;
     grid.querySelectorAll(".ext-choice-option").forEach((b) => {
@@ -16066,7 +16651,7 @@
       const run = document.createElement("button");
       run.type = "button";
       run.className = "btn btn-primary btn-sm";
-      run.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">play_arrow</span> Run";
+      run.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">" + escapeHtml(tool.icon || "play_arrow") + "</span> Run";
       const pre = document.createElement("pre");
       pre.className = "ext-tool-result mono-sm";
       run.addEventListener("click", () => {
@@ -16390,8 +16975,147 @@
     else if (w.type === "table") renderExtTableWidget(host, w, ext);
     else if (w.type === "metric_chart") renderExtMetricChartWidget(host, w);
     else if (w.type === "callout") renderExtCalloutWidget(host, w);
+    else if (w.type === "payment") renderExtPaymentWidget(host, w);
     else if (w.type === "links") renderExtLinksWidget(host, w);
     else if (w.type === "progress") renderExtProgressWidget(host, w);
+  }
+
+  function extBtnLabel(btn, icon, label) {
+    if (!btn) return;
+    btn.replaceChildren();
+    if (icon) {
+      const ic = document.createElement("span");
+      ic.className = "material-icons-round";
+      ic.setAttribute("aria-hidden", "true");
+      ic.textContent = icon;
+      btn.appendChild(ic);
+    }
+    if (label) {
+      const text = document.createElement("span");
+      text.textContent = label;
+      btn.appendChild(text);
+    }
+  }
+
+  function extRowActionIcon(label, fallback) {
+    const text = String(label || "").toLowerCase();
+    if (text.indexOf("save") >= 0) return "save";
+    if (text.indexOf("remove") >= 0) return "delete";
+    if (text.indexOf("cancel order") >= 0) return "cancel";
+    if (text.indexOf("cancel") >= 0) return "close";
+    if (text.indexOf("edit") >= 0) return "edit";
+    if (text.indexOf("close") >= 0) return "close";
+    return fallback || "check";
+  }
+
+  function extConfirmPie(raw) {
+    const goal = 4;
+    let n = parseInt(raw, 10);
+    if (!isFinite(n) || n < 0) n = 0;
+    const shown = n > goal ? goal : n;
+    const done = shown >= goal;
+    const size = 36;
+    const wrap = document.createElement("span");
+    wrap.className = "ext-confirm-pie" + (done ? " is-done" : "");
+    const title = n + (n === 1 ? " confirmation" : " confirmations");
+    wrap.title = title;
+    wrap.setAttribute("aria-label", title);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("aria-hidden", "true");
+    const accent = (getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#d9a70f").trim();
+    const color = done ? "#047857" : accent;
+    const radius = size / 2;
+    const stroke = radius * 0.28;
+    const ring = radius - stroke / 2;
+    if (done) {
+      const fill = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      fill.setAttribute("cx", String(radius));
+      fill.setAttribute("cy", String(radius));
+      fill.setAttribute("r", String(radius));
+      fill.setAttribute("fill", color);
+      svg.appendChild(fill);
+      const check = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      check.setAttribute("d", "M14.2 24.1 9.6 19.5l1.7-1.7 2.9 2.9 8.5-8.5 1.7 1.7z");
+      check.setAttribute("fill", "#fff");
+      svg.appendChild(check);
+    } else {
+      const track = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      track.setAttribute("cx", String(radius));
+      track.setAttribute("cy", String(radius));
+      track.setAttribute("r", String(ring));
+      track.setAttribute("fill", "none");
+      track.setAttribute("stroke", color);
+      track.setAttribute("stroke-opacity", "0.18");
+      track.setAttribute("stroke-width", String(stroke));
+      svg.appendChild(track);
+      if (shown > 0) {
+        const circ = 2 * Math.PI * ring;
+        const arc = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        arc.setAttribute("cx", String(radius));
+        arc.setAttribute("cy", String(radius));
+        arc.setAttribute("r", String(ring));
+        arc.setAttribute("fill", "none");
+        arc.setAttribute("stroke", color);
+        arc.setAttribute("stroke-width", String(stroke));
+        arc.setAttribute("stroke-linecap", "round");
+        arc.setAttribute("stroke-dasharray", String(circ * (shown / goal)) + " " + String(circ));
+        arc.setAttribute("transform", "rotate(-90 " + radius + " " + radius + ")");
+        svg.appendChild(arc);
+      }
+      const num = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      num.setAttribute("x", String(radius));
+      num.setAttribute("y", String(radius));
+      num.setAttribute("text-anchor", "middle");
+      num.setAttribute("dominant-baseline", "central");
+      num.setAttribute("fill", color);
+      num.setAttribute("font-size", String(size * 0.34));
+      num.setAttribute("font-weight", "800");
+      num.textContent = String(shown);
+      svg.appendChild(num);
+    }
+    wrap.appendChild(svg);
+    return wrap;
+  }
+
+  function renderExtPaymentWidget(host, widget) {
+    const box = document.createElement("div");
+    box.className = "ext-pay-card";
+    const top = document.createElement("div");
+    top.className = "ext-pay-top";
+    const title = document.createElement("strong");
+    title.textContent = widget.title || "Current payment";
+    const status = document.createElement("span");
+    status.className = "ext-pos-pill tone-warn";
+    status.textContent = widget.status || "Waiting";
+    top.append(title, status);
+    const amount = document.createElement("div");
+    amount.className = "ext-pay-amount";
+    amount.textContent = widget.amount || "";
+    const meta = document.createElement("div");
+    meta.className = "ext-pay-meta";
+    meta.textContent = widget.order ? "Order " + widget.order : "";
+    const addr = document.createElement("div");
+    addr.className = "ext-pay-address";
+    addr.textContent = widget.address || "";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "btn btn-ghost btn-sm";
+    extBtnLabel(copy, "content_copy", "Copy address");
+    copy.addEventListener("click", () => {
+      const value = String(widget.address || "");
+      if (!value) return;
+      const done = () => { extBtnLabel(copy, "check", "Copied"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(done, done);
+      } else {
+        done();
+      }
+    });
+    box.append(top, amount, meta, addr, copy);
+    host.appendChild(box);
   }
 
   function renderExtCalloutWidget(host, widget) {
@@ -16403,6 +17127,17 @@
       (widget.title ? "<strong class=\"ext-callout-title\">" + escapeHtml(widget.title) + "</strong>" : "") +
       (widget.body ? "<p class=\"ext-callout-text\">" + escapeHtml(widget.body) + "</p>" : "") +
       "</div>";
+    const linkPath = String(widget.link_path || "");
+    if (linkPath.indexOf("/api/ext/") === 0 && linkPath.indexOf("..") < 0) {
+      const a = document.createElement("a");
+      a.className = "btn btn-primary btn-sm ext-callout-link";
+      a.href = location.origin + linkPath;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      extBtnLabel(a, widget.link_icon || "open_in_new", widget.link_label ? String(widget.link_label) : "Open");
+      const body = box.querySelector(".ext-callout-body");
+      if (body) body.appendChild(a);
+    }
     host.appendChild(box);
   }
 
@@ -16516,9 +17251,346 @@
     } catch (_) { /* ignore chart errors */ }
   }
 
-  function renderExtTableWidget(host, widget, ext) {
+  function extStatusTone(key, val) {
+    const text = String(val || "");
+    if (key === "status" && /paid/i.test(text)) return "ok";
+    if (key === "status" && /wait|partial|seen/i.test(text)) return "warn";
+    if (key === "status" && /cancel/i.test(text)) return "neutral";
+    if (key === "state" && /sale/i.test(text)) return "ok";
+    if (key === "stock" && text === "0") return "warn";
+    return "neutral";
+  }
+
+  function extPill(text, tone) {
+    const span = document.createElement("span");
+    span.className = "ext-pos-pill tone-" + (tone || "neutral");
+    span.textContent = text;
+    return span;
+  }
+
+  function extShortAddress(addr) {
+    const s = String(addr || "").trim();
+    if (s.length <= 16) return s;
+    return s.slice(0, 8) + "..." + s.slice(-6);
+  }
+
+  function extAddressCell(addr) {
+    const full = String(addr || "").trim();
+    const wrap = document.createElement("span");
+    wrap.className = "ext-addr-cell";
+    const text = document.createElement("span");
+    text.className = "mono-sm";
+    text.title = full;
+    text.textContent = extShortAddress(full);
+    wrap.appendChild(text);
+    if (full) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-ghost btn-sm ext-addr-copy";
+      btn.title = "Copy address";
+      btn.setAttribute("aria-label", "Copy address");
+      btn.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">content_copy</span>";
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        void copyClipboard(full).then((ok) => {
+          if (!ok) return;
+          btn.setAttribute("aria-label", "Copied");
+          btn.title = "Copied";
+          setTimeout(() => {
+            btn.setAttribute("aria-label", "Copy address");
+            btn.title = "Copy address";
+          }, 1600);
+        });
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  async function extAskConfirm(spec) {
+    if (!spec) return true;
+    const title = spec.confirm_title ? String(spec.confirm_title) : "";
+    const body = spec.confirm ? String(spec.confirm) : "";
+    if (!title && !body) return true;
+    return !!(await uiConfirm({
+      icon: "warning",
+      title: title || "Continue?",
+      body: body,
+      ok: spec.confirm_ok ? String(spec.confirm_ok) : "Continue",
+      cancel: "Keep",
+      danger: true,
+    }));
+  }
+
+  function mountExtRowForm(box, row, rowForm, ext, onCancel) {
+    const rowFields = rowForm && Array.isArray(rowForm.fields) ? rowForm.fields : [];
+    const vals = row._values && typeof row._values === "object" ? row._values : {};
+    const hasImage = rowFields.some((field) => field && field.name === "image");
+    let preview = null;
+    if (hasImage) {
+      preview = document.createElement("div");
+      preview.className = "ext-pic-preview";
+      const img = document.createElement("img");
+      img.alt = "";
+      const empty = document.createElement("div");
+      empty.className = "ext-pic-preview-empty";
+      const emptyIcon = document.createElement("span");
+      emptyIcon.className = "material-icons-round";
+      emptyIcon.setAttribute("aria-hidden", "true");
+      emptyIcon.textContent = "image";
+      const emptyText = document.createElement("span");
+      emptyText.textContent = "No picture yet";
+      empty.append(emptyIcon, emptyText);
+      const caption = document.createElement("p");
+      caption.className = "field-hint";
+      caption.textContent = "This is how the picture will look.";
+      preview.append(img, empty, caption);
+      const current = typeof row.image === "string" ? row.image : "";
+      preview._show = (src) => {
+        const ok = !!(src && (src.indexOf("/api/ext/") === 0 || src.indexOf("data:image/") === 0));
+        img.hidden = !ok;
+        empty.hidden = ok;
+        if (ok) img.src = src;
+        else img.removeAttribute("src");
+      };
+      preview._current = current;
+      preview._show(current);
+      box.appendChild(preview);
+    }
+    rowFields.forEach((field) => {
+      const copy = Object.assign({}, field);
+      if (Object.prototype.hasOwnProperty.call(vals, field.name) && field.type !== "file") copy.default = vals[field.name];
+      if (field.name === "image" && vals.has_image) {
+        copy.hint = "A picture is saved. Choose a new file to replace it, or turn on Remove picture.";
+      }
+      box.appendChild(renderExtensionField(copy));
+    });
+    if (preview) {
+      const fileInput = box.querySelector('input[type="file"]');
+      const clearInput = box.querySelector('input[name="clear_image"]');
+      if (fileInput) {
+        fileInput.addEventListener("change", () => {
+          const f = fileInput.files && fileInput.files[0];
+          if (!f || String(f.type || "").indexOf("image/") !== 0) {
+            preview._show(clearInput && clearInput.checked ? "" : preview._current);
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => preview._show(String(reader.result || ""));
+          reader.readAsDataURL(f);
+        });
+      }
+      if (clearInput) {
+        clearInput.addEventListener("change", () => {
+          if (clearInput.checked) preview._show("");
+          else if (!(fileInput && fileInput.files && fileInput.files[0])) preview._show(preview._current);
+        });
+      }
+    }
+    const actions = document.createElement("div");
+    actions.className = "ext-row-form-actions";
+    const result = document.createElement("p");
+    result.className = "ext-tool-result";
+    async function submit(method, payload, btn) {
+      if (!method || !ext) return;
+      actions.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        const out = await runExtensionRPC(ext, method, [payload], result);
+        const summary = out && out.summary ? String(out.summary) : "";
+        await refreshExtensionPanel(ext, btn, summary);
+      } catch (_) {
+        actions.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+      }
+    }
+    if (rowForm.save_method) {
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "btn btn-primary btn-sm";
+      const saveLabel = rowForm.save_label || "Save";
+      extBtnLabel(save, "save", saveLabel);
+      save.addEventListener("click", () => {
+        const obj = collectExtensionFields(box, rowFields);
+        obj.id = row._id;
+        submit(rowForm.save_method, obj, save);
+      });
+      actions.appendChild(save);
+    }
+    if (rowForm.remove_method) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-ghost btn-sm";
+      const removeLabel = rowForm.remove_label || "Remove";
+      extBtnLabel(remove, extRowActionIcon(removeLabel, "delete"), removeLabel);
+      remove.addEventListener("click", () => {
+        void (async () => {
+          if (!await extAskConfirm(rowForm)) return;
+          submit(rowForm.remove_method, { id: row._id }, remove);
+        })();
+      });
+      actions.appendChild(remove);
+    }
+    if (typeof onCancel === "function") {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "btn btn-ghost btn-sm";
+      const cancelLabel = rowForm.cancel_label || (rowForm.save_method ? "Cancel" : "Close");
+      extBtnLabel(cancel, "close", cancelLabel);
+      cancel.addEventListener("click", () => onCancel());
+      actions.appendChild(cancel);
+    }
+    box.append(actions, result);
+  }
+
+  function renderExtCardGrid(host, widget, ext) {
     const wrap = document.createElement("div");
-    wrap.className = "ext-table-wrap";
+    wrap.className = "ext-card-grid-wrap";
+    const head = document.createElement("div");
+    head.className = "ext-table-head";
+    const title = document.createElement("h4");
+    title.className = "ext-proof-list-title";
+    title.textContent = widget.title || "Catalog";
+    head.appendChild(title);
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "ext-modern-input ext-table-search";
+    search.placeholder = widget.search_placeholder || "Search";
+    search.setAttribute("aria-label", "Search catalog");
+    if (widget.search === false) search.hidden = true;
+    head.appendChild(search);
+    wrap.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "ext-card-grid";
+    wrap.appendChild(grid);
+    const rowForm = widget.row_form && typeof widget.row_form === "object" ? widget.row_form : null;
+    const columns = Array.isArray(widget.columns) ? widget.columns : [];
+    let rows = Array.isArray(widget.rows) ? widget.rows.slice() : [];
+    let filter = "";
+    const pageSize = Math.max(8, Math.min(80, Number(widget.page_size) || 24));
+    let shown = 0;
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "btn btn-ghost btn-sm";
+    moreBtn.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">expand_more</span> Show more";
+    wrap.appendChild(moreBtn);
+
+    function filteredRows() {
+      const q = filter.trim().toLowerCase();
+      if (!q) return rows;
+      return rows.filter((row) => columns.some((c) => String(row[c.key] != null ? row[c.key] : "").toLowerCase().indexOf(q) >= 0));
+    }
+
+    function paint(reset) {
+      if (reset) {
+        grid.innerHTML = "";
+        shown = 0;
+      }
+      const list = filteredRows();
+      if (!list.length) {
+        grid.innerHTML = "<p class=\"ext-card-empty\">" + escapeHtml(widget.empty_label || "Nothing here yet.") + "</p>";
+        moreBtn.hidden = true;
+        return;
+      }
+      list.slice(shown, shown + pageSize).forEach((row) => {
+        const card = document.createElement("article");
+        card.className = "ext-pos-card";
+        const image = typeof row.image === "string" ? row.image : "";
+        if (image.indexOf("/api/ext/") === 0 || image.indexOf("data:") === 0) {
+          const img = document.createElement("img");
+          img.className = "ext-pos-card-img";
+          img.alt = "";
+          img.src = image;
+          card.appendChild(img);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "ext-pos-card-img ext-pos-card-ph";
+          ph.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">image</span>";
+          card.appendChild(ph);
+        }
+        const body = document.createElement("div");
+        body.className = "ext-pos-card-body";
+        const name = document.createElement("strong");
+        name.textContent = row.name != null ? String(row.name) : "";
+        body.appendChild(name);
+        const skip = { name: 1, picture: 1 };
+        if (Array.isArray(row.badges) && row.badges.length) {
+          skip.state = 1;
+          skip.stock = 1;
+          skip.products = 1;
+        }
+        columns.forEach((c) => {
+          if (!c || skip[c.key]) return;
+          const val = row[c.key];
+          if (val == null || String(val) === "") return;
+          const line = document.createElement("span");
+          line.className = "ext-pos-card-meta";
+          line.textContent = (c.label ? c.label + "  " : "") + String(val);
+          body.appendChild(line);
+        });
+        if (Array.isArray(row.badges)) {
+          const pills = document.createElement("div");
+          pills.className = "ext-pos-pills";
+          row.badges.forEach((b) => {
+            if (!b || !b.label) return;
+            pills.appendChild(extPill(String(b.label), b.tone || "neutral"));
+          });
+          body.appendChild(pills);
+        }
+        card.appendChild(body);
+        if (rowForm && row._id != null && String(row._id) !== "") {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-ghost btn-sm";
+          const editLabel = rowForm.label || "Edit";
+          extBtnLabel(btn, extRowActionIcon(editLabel, "edit"), editLabel);
+          btn.addEventListener("click", () => {
+            const existing = card.querySelector(".ext-row-form");
+            if (existing) {
+              existing.remove();
+              card.classList.remove("is-editing");
+              btn.setAttribute("aria-expanded", "false");
+              return;
+            }
+            grid.querySelectorAll(".ext-row-form").forEach((n) => n.remove());
+            grid.querySelectorAll(".ext-pos-card.is-editing").forEach((n) => n.classList.remove("is-editing"));
+            const box = document.createElement("div");
+            box.className = "ext-row-form";
+            mountExtRowForm(box, row, rowForm, ext, () => {
+              box.remove();
+              card.classList.remove("is-editing");
+              btn.setAttribute("aria-expanded", "false");
+            });
+            card.classList.add("is-editing");
+            card.appendChild(box);
+            btn.setAttribute("aria-expanded", "true");
+          });
+          card.appendChild(btn);
+        }
+        grid.appendChild(card);
+      });
+      shown = Math.min(list.length, shown + pageSize);
+      moreBtn.hidden = shown >= list.length;
+    }
+    moreBtn.addEventListener("click", () => paint(false));
+    let searchTimer = null;
+    search.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        filter = search.value || "";
+        paint(true);
+      }, 120);
+    });
+    paint(true);
+    host.appendChild(wrap);
+  }
+
+  function renderExtTableWidget(host, widget, ext) {
+    if (widget.display === "cards") {
+      renderExtCardGrid(host, widget, ext);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "ext-table-wrap" + (widget.display === "modern" ? " ext-table-modern" : "");
     const head = document.createElement("div");
     head.className = "ext-table-head";
     const title = document.createElement("h4");
@@ -16548,15 +17620,23 @@
     const hr = document.createElement("tr");
     if (!columns.length && rows[0]) {
       Object.keys(rows[0]).forEach((k) => {
-        if (k === "_id") return;
+        if (String(k).charAt(0) === "_") return;
         columns.push({ key: k, label: k.replace(/_/g, " ") });
       });
     }
+    const rowForm = widget.row_form && typeof widget.row_form === "object" ? widget.row_form : null;
     columns.forEach((c) => {
       const th = document.createElement("th");
       th.textContent = c.label || c.key;
       hr.appendChild(th);
     });
+    if (rowForm) {
+      const th = document.createElement("th");
+      th.className = "ext-row-actions";
+      th.textContent = "";
+      hr.appendChild(th);
+    }
+    const colSpan = Math.max(1, columns.length + (rowForm ? 1 : 0));
     thead.appendChild(hr);
     const tbody = document.createElement("tbody");
     table.append(thead, tbody);
@@ -16582,6 +17662,42 @@
       });
     }
 
+    async function runRowRemove(row, btn) {
+      if (!rowForm || !rowForm.remove_method) return;
+      if (!await extAskConfirm(rowForm)) return;
+      const result = document.createElement("p");
+      result.className = "ext-tool-result";
+      try {
+        const out = await runExtensionRPC(ext, rowForm.remove_method, [{ id: row._id }], result);
+        const summary = out && out.summary ? String(out.summary) : "";
+        await refreshExtensionPanel(ext, btn, summary);
+      } catch (_) {}
+    }
+
+    function openRowEditor(tr, row, opener) {
+      if (!rowForm) return;
+      const existing = tbody.querySelector(".ext-row-editor");
+      if (existing) {
+        const same = existing.previousElementSibling === tr;
+        existing.remove();
+        if (same) return;
+      }
+      const editor = document.createElement("tr");
+      editor.className = "ext-row-editor";
+      const cell = document.createElement("td");
+      cell.colSpan = colSpan;
+      const box = document.createElement("div");
+      box.className = "ext-row-form";
+      mountExtRowForm(box, row, rowForm, ext, () => {
+        editor.remove();
+        if (opener) opener.setAttribute("aria-expanded", "false");
+      });
+      cell.appendChild(box);
+      editor.appendChild(cell);
+      tr.insertAdjacentElement("afterend", editor);
+      if (opener) opener.setAttribute("aria-expanded", "true");
+    }
+
     function paint(reset) {
       if (reset) {
         tbody.innerHTML = "";
@@ -16590,7 +17706,7 @@
       const list = filteredRows();
       if (!list.length) {
         const emptyMsg = (!filter.trim() && widget.empty_label) ? String(widget.empty_label) : "No matching rows.";
-        tbody.innerHTML = "<tr><td colspan=\"" + Math.max(1, columns.length) + "\" class=\"ext-table-empty\">" + escapeHtml(emptyMsg) + "</td></tr>";
+        tbody.innerHTML = "<tr><td colspan=\"" + colSpan + "\" class=\"ext-table-empty\">" + escapeHtml(emptyMsg) + "</td></tr>";
         meta.textContent = "0 rows";
         moreBtn.hidden = true;
         return;
@@ -16598,13 +17714,42 @@
       const next = list.slice(shown, shown + pageSize);
       next.forEach((row) => {
         const tr = document.createElement("tr");
+        if (row._total) tr.className = "ext-table-total";
         columns.forEach((c) => {
           const td = document.createElement("td");
           const val = row[c.key];
-          td.textContent = val != null ? String(val) : "";
           if (c.mono) td.className = "mono-sm";
+          if (c.display === "confirm_pie") {
+            td.appendChild(extConfirmPie(row.confirmations != null ? row.confirmations : val));
+          } else if (c.display === "short_copy") {
+            td.appendChild(extAddressCell(val));
+          } else if ((c.key === "status" || c.key === "state" || c.key === "stock") && val != null && String(val) !== "") {
+            td.appendChild(extPill(String(val), extStatusTone(c.key, val)));
+          } else {
+            td.textContent = val != null ? String(val) : "";
+          }
           tr.appendChild(td);
         });
+        if (rowForm) {
+          const td = document.createElement("td");
+          td.className = "ext-row-actions";
+          if (row._id != null && String(row._id) !== "") {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-ghost btn-sm";
+            const rowLabel = rowForm.label || "Edit";
+            extBtnLabel(btn, extRowActionIcon(rowLabel, "edit"), rowLabel);
+            btn.addEventListener("click", () => {
+              if (!rowForm.save_method && rowForm.remove_method) {
+                void runRowRemove(row, btn);
+                return;
+              }
+              openRowEditor(tr, row, btn);
+            });
+            td.appendChild(btn);
+          }
+          tr.appendChild(td);
+        }
         tbody.appendChild(tr);
       });
       shown += next.length;
@@ -16753,27 +17898,36 @@
     host.appendChild(wrap);
   }
 
+  function extensionLiveRefreshBlocked(host) {
+    const dlg = document.getElementById("dogego-dialog");
+    if (dlg && !dlg.hidden) return true;
+    if (host && host.querySelector(".ext-row-form, .is-editing")) return true;
+    const ae = document.activeElement;
+    return !!(ae && host && host.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+  }
+
   function armExtensionLiveRefresh(host, ext, ui) {
     if (!host) return;
     if (host._extLive) clearInterval(host._extLive);
     host._extLive = 0;
     const sec = Number(ui && ui.refresh_seconds) || 0;
-    if (sec < 5) return;
+    if (sec < 2) return;
     const sectionKey = "dogego_ext_section_" + (ext && ext.id ? ext.id : "x");
+    const allowed = Array.isArray(ui && ui.refresh_sections) && ui.refresh_sections.length
+      ? ui.refresh_sections.map((id) => String(id))
+      : ["home", "activity"];
     host._extLive = setInterval(() => {
       if (!host.isConnected) {
         clearInterval(host._extLive);
         host._extLive = 0;
         return;
       }
-      const ae = document.activeElement;
-      if (ae && host.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      if (extensionLiveRefreshBlocked(host)) return;
       const section = sessionStorage.getItem(sectionKey);
-      if (section && section !== "home" && section !== "activity") return;
+      if (section && allowed.indexOf(section) < 0) return;
       void runExtensionRPC(ext, "info", [], null).then((out) => {
         if (!out || !out.ui || !host.isConnected) return;
-        const focused = document.activeElement;
-        if (focused && host.contains(focused) && /^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName)) return;
+        if (extensionLiveRefreshBlocked(host)) return;
         renderExtensionDashboard(host, ext, out);
       }).catch(() => {});
     }, sec * 1000);
@@ -16882,11 +18036,19 @@
         renderExtensionQuickActions(main, ext, sec.quick_actions, consoleOut);
       }
       (sec.wizards || []).forEach((wiz) => renderExtensionWizard(main, ext, wiz, consoleOut));
-      if ((sec.tools || []).length) {
+      let sectionTools = sec.tools || [];
+      const hasRowForm = (sec.widgets || []).some((w) => w && w.row_form);
+      if (hasRowForm) {
+        sectionTools = sectionTools.filter((t) => {
+          const id = String((t && t.id) || "");
+          return id !== "edit" && id !== "remove" && id !== "rename" && id !== "cancel";
+        });
+      }
+      if (sectionTools.length) {
         const toolsHost = document.createElement("div");
         toolsHost.className = "ext-section-tools";
         main.appendChild(toolsHost);
-        renderExtensionToolsInline(toolsHost, ext, sec.tools, consoleOut);
+        renderExtensionToolsInline(toolsHost, ext, sectionTools, consoleOut, ui);
       }
       if (!sec.widgets && !sec.tools && !sec.wizards && !sec.quick_actions) {
         const hint = document.createElement("p");
@@ -16912,12 +18074,16 @@
     });
 
     shell.append(nav, main);
-    if (ui.hide_results_console) consoleBox.hidden = true;
+    if (ui.hide_results_console) {
+      consoleBox.hidden = true;
+      shell.classList.add("hide-results");
+    }
     dash.append(shell, consoleBox);
     showSection(active);
   }
 
-  function renderExtensionToolsInline(container, ext, tools, consoleOut) {
+  function renderExtensionToolsInline(container, ext, tools, consoleOut, panelUi) {
+    const hideResults = !!(panelUi && panelUi.hide_results_console);
     (tools || []).forEach((tool) => {
       const card = document.createElement("details");
       card.className = "ext-tool-card ext-tool-card-collapsible";
@@ -16940,29 +18106,78 @@
       const run = document.createElement("button");
       run.type = "button";
       run.className = "btn btn-primary btn-sm";
-      run.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">play_arrow</span> " + escapeHtml(tool.run_label || "Run");
+      run.innerHTML = "<span class=\"material-icons-round\" aria-hidden=\"true\">" + escapeHtml(tool.icon || "play_arrow") + "</span> " + escapeHtml(tool.run_label || "Run");
       const pre = document.createElement("pre");
       pre.className = "ext-tool-result mono-sm";
+      if (hideResults) pre.hidden = true;
+      const showResult = (text) => {
+        if (hideResults || !text) return;
+        pre.textContent = text;
+        if (consoleOut) {
+          consoleOut.textContent = text;
+          const det = consoleOut.closest("details");
+          if (det) det.open = true;
+        }
+      };
       run.addEventListener("click", () => {
         void runExtensionTool(ext, tool, card).then(() => {
           if (tool.refresh_ui && pre.textContent && pre.textContent.indexOf("Running ") !== 0) {
-            void refreshExtensionPanel(ext, card, pre.textContent);
+            void refreshExtensionPanel(ext, card, hideResults ? "" : pre.textContent);
             return;
           }
-          if (consoleOut && pre.textContent) {
-            consoleOut.textContent = pre.textContent;
-            const det = consoleOut.closest("details");
-            if (det) det.open = true;
-          }
+          showResult(pre.textContent);
         }).catch(() => {
-          if (consoleOut && pre.textContent) {
-            consoleOut.textContent = pre.textContent;
-            const det = consoleOut.closest("details");
-            if (det) det.open = true;
-          }
+          showResult(pre.textContent);
         });
       });
-      card.append(run, pre);
+      if (tool.autosave) {
+        run.hidden = true;
+        const status = document.createElement("p");
+        status.className = "field-hint ext-autosave-status";
+        status.textContent = "Changes save automatically.";
+        let timer = null;
+        let saving = false;
+        const saveNow = (refresh) => {
+          if (saving) return;
+          const nameEl = fields.querySelector("[name=\"shop_name\"]");
+          if (nameEl && !String(nameEl.value || "").trim()) {
+            status.textContent = "Shop name is required.";
+            return;
+          }
+          saving = true;
+          status.textContent = "Saving";
+          const obj = collectExtensionFields(fields, tool.fields || []);
+          void runExtensionRPC(ext, tool.method, [obj], hideResults ? null : pre).then((out) => {
+            const summary = out && out.summary ? String(out.summary) : "Saved";
+            status.textContent = "Saved";
+            if (refresh && tool.refresh_ui) {
+              void refreshExtensionPanel(ext, card, hideResults ? "" : summary);
+              return;
+            }
+            showResult(summary);
+          }).catch((err) => {
+            status.textContent = (err && err.message) ? String(err.message) : "Could not save.";
+          }).finally(() => { saving = false; });
+        };
+        const schedule = (refresh) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => saveNow(refresh), refresh ? 0 : 450);
+        };
+        fields.addEventListener("input", (ev) => {
+          const t = ev.target;
+          if (t && t.type === "range") return;
+          schedule(false);
+        });
+        fields.addEventListener("change", (ev) => {
+          const t = ev.target;
+          const name = t && t.name ? String(t.name) : "";
+          const refresh = name === "screen_on" || name === "screen_port" || name === "pay_button" || name === "screen_theme" || name === "show_results";
+          schedule(refresh);
+        });
+        card.append(status, pre);
+      } else {
+        card.append(run, pre);
+      }
       container.appendChild(card);
     });
   }
@@ -21095,7 +22310,11 @@
       if (!r.ok || body.error) throw new Error(extensionApiError(body) || ("HTTP " + r.status));
       const installed = body.result || body;
       const id = (installed && installed.id) || file.name;
-      pushExtNotice("ok", "Installed " + id, "Click Enable on the extension card.");
+      if (installed && installed.enabled) {
+        pushExtNotice("ok", "Updated " + id, "The extension is running again. Its saved data was kept.");
+      } else {
+        pushExtNotice("ok", "Installed " + id, "Click Enable on the extension card.");
+      }
       await loadExtensionsCatalog(true);
     } catch (e) {
       pushExtNotice("err", "Install failed", String(e.message || e));

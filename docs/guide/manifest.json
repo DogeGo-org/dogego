@@ -119,7 +119,7 @@
       "id": "extensions",
       "title": "Extensions",
       "icon": "extension",
-      "body": "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, plus authoring guides.",
+      "body": "Official catalog packages: ZK L2, Doginals, RadioDoge, DogeOS, BBPoW, DogeVM, Point of Sale, plus authoring guides.",
       "links": [
         {
           "label": "Extensions overview",
@@ -168,6 +168,18 @@
         {
           "label": "BBPoW plain English",
           "path": "extensions/catalog/bbpow/docs/PLAIN_ENGLISH.md"
+        },
+        {
+          "label": "DogeVM user guide",
+          "path": "extensions/catalog/dogevm/docs/USER_GUIDE.md"
+        },
+        {
+          "label": "DogeVM examples",
+          "path": "extensions/catalog/dogevm/docs/EXAMPLES.md"
+        },
+        {
+          "label": "Point of Sale user guide",
+          "path": "extensions/catalog/pos/docs/USER_GUIDE.md"
         },
         {
           "label": "Authoring",
@@ -312,13 +324,18 @@
     "extensions/catalog/bbpow/docs/USER_GUIDE.md",
     "extensions/catalog/dogeos/docs/EXAMPLES.md",
     "extensions/catalog/dogeos/docs/USER_GUIDE.md",
+    "extensions/catalog/dogevm/docs/EXAMPLES.md",
+    "extensions/catalog/dogevm/docs/USER_GUIDE.md",
     "extensions/catalog/doginals/docs/PROTOCOL.md",
     "extensions/catalog/doginals/docs/README.md",
     "extensions/catalog/doginals/docs/USER_GUIDE.md",
+    "extensions/catalog/example-go/docs/README.md",
+    "extensions/catalog/example-wasm/docs/README.md",
+    "extensions/catalog/pos/docs/USER_GUIDE.md",
     "extensions/catalog/radiodoge/docs/USER_GUIDE.md",
     "extensions/catalog/zkl2/docs/PROTOCOL.md",
     "extensions/catalog/zkl2/docs/README.md",
     "extensions/catalog/zkl2/docs/USER_GUIDE.md"
   ],
-  "generatedAt": "2026-12-15T15:27:10.603Z"
+  "generatedAt": "2026-12-22T20:06:28.464Z"
 }

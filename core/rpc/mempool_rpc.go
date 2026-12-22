@@ -103,7 +103,48 @@ func mempoolEntryWithFees(pool *mempool.Pool, txIndex *store.TxIndex, blocks *st
 			report = r
 		}
 	}
-	return mempoolEntryJSON(e, report, pkg, wire.IsBIP125Replaceable(tx), feeDelta)
+	return mempoolEntryJSON(e, report, pkg, mempoolTxReplaceable(pool, tx), feeDelta)
+}
+
+// mempoolTxReplaceable mirrors Core IsRBFOptIn for a pooled tx: it is BIP125
+// replaceable when one of its own inputs signals, or when any unconfirmed
+// ancestor signals, since replacing that ancestor evicts every descendant.
+func mempoolTxReplaceable(pool *mempool.Pool, tx *wire.Tx) bool {
+	if tx == nil {
+		return false
+	}
+	if wire.IsBIP125Replaceable(tx) {
+		return true
+	}
+	if pool == nil {
+		return false
+	}
+	seen := make(map[string]bool)
+	stack := []*wire.Tx{tx}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for i := range cur.Vin {
+			pid := mempool.TxIDDisplayHex(cur.Vin[i].PrevHash)
+			if seen[pid] {
+				continue
+			}
+			seen[pid] = true
+			raw, err := pool.GetRawByTxID(pid)
+			if err != nil {
+				continue // confirmed parent, or not in this mempool
+			}
+			parent, err := wire.DeserializeTx(raw)
+			if err != nil {
+				continue
+			}
+			if wire.IsBIP125Replaceable(parent) {
+				return true
+			}
+			stack = append(stack, parent)
+		}
+	}
+	return false
 }
 
 func execGetRawMempool(pool *mempool.Pool, txIndex *store.TxIndex, blocks *store.RawBlockStore, params []json.RawMessage) (result interface{}, errCode int, errMsg string) {

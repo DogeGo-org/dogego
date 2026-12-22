@@ -126,7 +126,7 @@ func marshalMempoolLiveOverlay(cfg StartConfig, limit int) []byte {
 	rows := make([]map[string]any, 0, len(shown))
 	for _, e := range shown {
 		rows = append(rows, map[string]any{
-			"txid": e.TxID, "size": e.Size, "vsize": e.VSize, "depends": e.Depends,
+			"txid": e.TxID, "size": e.Size, "vsize": e.VSize, "depends": e.Depends, "time": e.Time, "height": e.Height,
 		})
 	}
 	b, _ := json.Marshal(map[string]any{
@@ -143,8 +143,14 @@ func marshalMempoolLiveOverlay(cfg StartConfig, limit int) []byte {
 	return b
 }
 
+// marshalMempoolDetail builds the bootstrap mempool snapshot. Its callers hold
+// the live feed lock, so it passes no UTXO cache and adds no wallet flags: both
+// read chainstate, and a block connect holding that lock would stall every
+// dashboard counter. GET /api/mempool fills fees and wallet flags on request.
 func marshalMempoolDetail(cfg StartConfig, limit int) []byte {
-	b, _ := json.Marshal(MempoolDetailForAPIWithStore(cfg.Pool, limit, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), utxoCacheLive(cfg), 0, cfg.OrphanTxSizes))
+	detail := MempoolDetailForAPIWithStore(cfg.Pool, limit, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), nil, 0, cfg.OrphanTxSizes)
+	attachMempoolNetworkPolicy(cfg, detail)
+	b, _ := json.Marshal(detail)
 	return b
 }
 

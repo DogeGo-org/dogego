@@ -33,7 +33,6 @@ Dogecoin was created by Billy Markus and Jackson Palmer. Dogecoin Core, the wall
 | Jackson Palmer | [Dogecoin co-creator](https://x.com/ummjackson) |
 | Patrick Lodder | [patricklodder](https://github.com/patricklodder), Dogecoin Core maintainer |
 | Gary Lachance | [garylachance.com](https://garylachance.com), Dogecoin Foundation |
-| Billy Markus | [Dogecoin co-creator](https://x.com/BillyM2k) |
 | Julia Love | [Dogecoin community](https://x.com/realjulialove) |
 | Mishaboar | [Dogecoin community](https://x.com/mishaboar) |
 | Oonabot | [Foundation Member](https://x.com/Oonabot), volunteer community liaison |

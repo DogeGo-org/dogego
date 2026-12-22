@@ -61,7 +61,7 @@ The amount counts what leaves the wallet: outputs to addresses this wallet does 
 | Descriptors | `importdescriptors`, `listdescriptors`, `getdescriptorinfo` | Subset: pkh, sh(pkh/multi), cltv/csv sh |
 | Fund raw tx | `fundrawtransaction` | Smart fee, change, lock unspents |
 | Sign | `signrawtransactionwithwallet`, `signrawtransaction` | Unlock if encrypted. A locked wallet returns **-13** (`walletpassphrase` first), including for keys imported from `wallet.dat`. With 2FA on, transactions above the 2FA amount need `dogego_walletotp` first |
-| Bump fee | `bumpfee`, `psbtbumpfee` | BIP125; auto from change or PSBT |
+| Bump fee | `bumpfee`, `psbtbumpfee` | BIP125; auto from change or PSBT. The new rate is at least the old rate plus 0.001 DOGE/kB, the same wallet increment Dogecoin Core uses |
 | PSBT | `walletcreatefundedpsbt`, `walletprocesspsbt` | BIP32 deriv paths; optional external signer via `signer_cmd` |
 | Core migration | `dogego_importwalletdat` | Native BDB (unencrypted or encrypted via `passphrase`); returns pool metadata + **`keypool_hint`** + **`pool_unmatched_hint`** + **`keypool_refill_size`** when pool-only rows remain + **`pool_indices_replayed`** when HD replay succeeds; Core `dumpwallet` fallback; text dump import |
 | Inspect before import | `dogego_probewalletdat` | Dry-run: `encrypted`, `encrypted_keys`, `pool_count`, `pool_pubkeys`, `pool_entries` (index+pubkey + `spends_key_matched`), `pool_keys_matched`, `pool_keys_unmatched`, `pool_unmatched_entries`, `pool_unmatched_hint`, `pool_index_min`/`pool_index_max`, `pool_indices_replayed` (false on probe; true after import when matched HD pubkeys replay), `needs_passphrase`, key/watch counts, `can_import` |
@@ -98,6 +98,7 @@ The Send tab (**New transaction**) has a fee picker under the amount. Slow, Norm
 
 - These three presets do not call `estimatesmartfee`. The wallet turns the chosen DOGE amount into a DOGE/kB rate for the estimated size, so the miner fee stays on that amount.
 - The lowest allowed rate is this node's min relay fee (0.001 DOGE/kB on mainnet). A very large transaction cannot go under that rate, so Slow can be a little higher than 0.001 DOGE. The wallet maximum stays **1 DOGE/kB**. Custom uses a log scale between those two.
+- Slow is relayed. On a typical send it is about 0.004 DOGE/kB, which is below the 0.01 DOGE/kB miner floor. Dogecoin Core miners leave that rate out by default, and so do blocks this node builds. The Mempool tab marks it Stuck until a miner with a lower floor includes it, or until you bump the fee.
 - The separate post-quantum reveal fee (0.01 DOGE) is not part of Slow, Normal, or Fast. The Send page notes it on its own when PQ Send is on.
 - The chosen rate is sent as `fee_rate` (DOGE/kB) on `POST /api/wallet/send` for that transaction only. The wallet default (`settxfee`) does not change. The node refuses rates outside the minimum to maximum range with code **-8** before anything is signed.
 - `GET /api/wallet/fee-options` returns the presets (`tiers` with `fee_doge`), `min_fee_rate`, `max_fee_rate`, `step_fee_rate`, and `min_relay_fee_rate` (dashboard PIN gate applies).

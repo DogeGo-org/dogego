@@ -17,6 +17,14 @@ const (
 	MainnetDogecoin
 )
 
+// RequireStandard reports whether the mempool enforces the standard
+// transaction rules on this network (Core CChainParams::RequireStandard: true
+// on mainnet, false on testnet, where non-standard transactions are relayed
+// and mined by default).
+func (n Network) RequireStandard() bool {
+	return n == MainnetDogecoin
+}
+
 // Params holds P2P and genesis fields for one network.
 type Params struct {
 	Net Network

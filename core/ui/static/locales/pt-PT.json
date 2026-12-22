@@ -783,7 +783,7 @@
     },
     "persistMempool": {
       "label": "Persistir mempool em disco (persistmempool)",
-      "help": "Guarda transações não confirmadas entre reinícios. Usa disco extra na pasta da cadeia."
+      "help": "Guarda transações não confirmadas e a hora de chegada entre reinícios, para o temporizador de espera e a expiração continuarem. Usa disco extra na pasta da cadeia."
     },
     "maxMempool": {
       "label": "Mempool máx. (MB)",
@@ -815,7 +815,7 @@
     },
     "incrementalRelay": {
       "label": "Relay incremental (koinu/kB)",
-      "help": "Adicionada à taxa mínima móvel após expulsão da mempool (-incrementalrelayfee)."
+      "help": "Adicionada à taxa mínima móvel após expulsão da mempool e à taxa que uma substituição tem de pagar (-incrementalrelayfee). Predefinição 10000 (0,0001 DOGE/kB) se ficar vazio."
     },
     "hardDust": {
       "label": "Limite rígido de dust (koinu)",

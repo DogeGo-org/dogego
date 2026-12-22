@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "updated": "2026-12-15",
+  "updated": "2026-12-21",
   "source": "https://github.com/dogego-org/dogego",
   "extensions": [
     {
@@ -236,6 +236,44 @@
         "dogecoinvm",
         "bridge",
         "dip21"
+      ]
+    },
+    {
+      "id": "dogego.pos",
+      "name": "Point of Sale",
+      "version": "0.1.9",
+      "author": "DogeGo",
+      "description": "Shop till for DogeGo. Products and categories show as cards with pictures. Charge a ticket, or open a customer screen that DogeGo serves with a QR code and an optional wallet button. Each sale gets a new wallet receive address.",
+      "homepage": "https://github.com/dogego-org/dogego",
+      "repository": "https://github.com/dogego-org/dogego/tree/main/core/extensions/catalog/pos",
+      "download_url": "https://raw.githubusercontent.com/dogego-org/dogego/main/core/extensions/catalog/pos/dist/pos.zip",
+      "sha256": "ec1871c3ce299bb66788fd2589919c24572bdae16b004b6c00e66a1778a69716",
+      "downloads": {
+        "universal": {
+          "download_url": "https://raw.githubusercontent.com/dogego-org/dogego/main/core/extensions/catalog/pos/dist/pos-universal.zip",
+          "sha256": "ec1871c3ce299bb66788fd2589919c24572bdae16b004b6c00e66a1778a69716"
+        }
+      },
+      "dogego_min_version": "0.1.0",
+      "networks": [
+        "mainnet",
+        "testnet"
+      ],
+      "featured": true,
+      "icon": "icon.png",
+      "docs_path": "extensions/catalog/pos/docs/USER_GUIDE.md",
+      "permissions": [
+        "datadir_write",
+        "rpc_register",
+        "ui_panel",
+        "wallet_rpc",
+        "net:listen"
+      ],
+      "capabilities": [
+        "rpc",
+        "ui_panel",
+        "wallet_rpc",
+        "pos"
       ]
     },
     {

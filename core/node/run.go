@@ -2137,13 +2137,13 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if cfg.PersistMempool {
 		RegisterMempoolPersist(func() {
-			blobs := pool.RawBlobs()
+			snap := pool.ExportPersistSnapshot()
 			path := mempool.PersistPath(chainDataAbs)
-			if err := mempool.SavePersisted(path, blobs, pool.ExportFeeDeltas()); err != nil {
+			if err := mempool.SavePersistedSnapshot(path, snap); err != nil {
 				applog.Line("mempool", "persist save: "+err.Error())
 				return
 			}
-			applog.Line("mempool", fmt.Sprintf("saved %d mempool tx(s) on shutdown", len(blobs)))
+			applog.Line("mempool", fmt.Sprintf("saved %d mempool tx(s) on shutdown", len(snap.Transactions)))
 		})
 	}
 	defer func() {

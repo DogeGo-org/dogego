@@ -783,7 +783,7 @@
     },
     "persistMempool": {
       "label": "Mempool auf Festplatte persistieren (persistmempool)",
-      "help": "Speichert unbestätigte Txs über Neustarts. Nutzt zusätzlichen Speicher im Chain-Ordner."
+      "help": "Speichert unbestätigte Txs und ihre Ankunftszeit über Neustarts, damit Wartezeit und Ablauf weiterlaufen. Nutzt zusätzlichen Speicher im Chain-Ordner."
     },
     "maxMempool": {
       "label": "Max. Mempool (MB)",
@@ -815,7 +815,7 @@
     },
     "incrementalRelay": {
       "label": "Inkrementelles Relay (Koinu/kB)",
-      "help": "Wird zur rollierenden Mindest-Feerate nach Mempool-Verdrängung addiert (-incrementalrelayfee)."
+      "help": "Wird zur rollierenden Mindest-Feerate nach Mempool-Verdrängung addiert und zur Gebühr, die ein Ersatz zahlen muss (-incrementalrelayfee). Standard 10000 (0,0001 DOGE/kB), wenn leer."
     },
     "hardDust": {
       "label": "Harte Dust-Grenze (Koinu)",

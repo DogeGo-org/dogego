@@ -25,7 +25,7 @@ func execSaveMempool(pool *mempool.Pool, paths *DataPaths) (interface{}, int, st
 		return nil, -1, "savemempool: chain data directory not available"
 	}
 	path := mempool.PersistPath(paths.ChainDataDir)
-	if err := mempool.SavePersisted(path, pool.RawBlobs(), pool.ExportFeeDeltas()); err != nil {
+	if err := mempool.SavePersistedSnapshot(path, pool.ExportPersistSnapshot()); err != nil {
 		return nil, -1, "savemempool: " + err.Error()
 	}
 	applog.Line("mempool", "saved mempool to "+path)
@@ -53,24 +53,17 @@ func execLoadMempool(pool *mempool.Pool, paths *DataPaths, j HeaderJournal, txIn
 		}, 0, ""
 	}
 	adm := newMempoolAdmission(pool, txIndex, raw, j, paths, net)
-	loaded, skipped := 0, 0
-	for _, rawTx := range snap.Transactions {
-		tx, err := wire.DeserializeTx(rawTx)
-		if err != nil {
-			skipped++
-			continue
-		}
-		if err := acceptMempoolTxRPC(rawTx, tx, pool, paths, adm); err != nil {
-			skipped++
-			continue
-		}
-		loaded++
-	}
+	// Same rule as the startup reload: keep the saved entry time and drop a
+	// tx that is already past mempoolexpiry.
+	loaded, skipped, expired := pool.ReloadPersisted(snap, func(rawTx []byte, tx *wire.Tx) error {
+		return acceptMempoolTxRPC(rawTx, tx, pool, paths, adm)
+	})
 	pool.RestoreFeeDeltas(snap.FeeDeltas)
-	applog.Line("mempool", fmt.Sprintf("loadmempool: loaded %d skipped %d", loaded, skipped))
+	applog.Line("mempool", fmt.Sprintf("loadmempool: loaded %d skipped %d expired %d", loaded, skipped, expired))
 	return map[string]interface{}{
 		"loaded":      loaded,
 		"skipped":     skipped,
+		"expired":     expired,
 		"dogego_note": "DogeGo reloads dogego_mempool.json with current relay policy; not Core mempool.dat",
 	}, 0, ""
 }

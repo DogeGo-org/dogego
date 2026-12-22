@@ -49,7 +49,7 @@
     "operatingSystem": "Windows, macOS, Linux, FreeBSD, OpenBSD, NetBSD",
     "description": "An open-source Dogecoin full node in Go with a built-in web dashboard, GitHub auto-updates, wallet backup reminders, BlockStep explorer, and Core-compatible JSON-RPC.",
     "url": "https://dogego.org",
-    "softwareVersion": "0.1.2-beta",
+    "softwareVersion": "0.1.3-beta",
     "author": { "@type": "Organization", "name": "DogeGo" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
@@ -81,7 +81,7 @@
       <span class="topbar-brand">DogeGo</span>
     </a>
     <span class="badge badge-beta" data-i18n="beta">Beta</span>
-    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.2-beta (1.14.9)</span>
+    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.3-beta (1.14.9)</span>
     <span class="topbar-spacer"></span>
     <a href="#download" class="topbar-cta desktop-only">
       <span class="material-icons-round" aria-hidden="true">download</span>
@@ -197,13 +197,13 @@
             <div class="demo-webui">
               <div class="demo-update-banner" aria-hidden="true">
                 <span class="material-icons-round">system_update</span>
-                <span data-i18n-html="demo.updateBanner">Update available - DogeGo <strong>0.1.2</strong> on GitHub Releases</span>
+                <span data-i18n-html="demo.updateBanner">Update available - DogeGo <strong>0.1.3</strong> on GitHub Releases</span>
               </div>
               <div class="demo-topbar">
                 <img src="assets/dogecoin.svg" alt="" width="24" height="24">
                 <span class="demo-topbar-brand">DogeGo</span>
                 <span class="badge badge-beta badge-sm" data-i18n="beta">Beta</span>
-                <span class="demo-topbar-ver">0.1.2-beta (1.14.9)</span>
+                <span class="demo-topbar-ver">0.1.3-beta (1.14.9)</span>
                 <span class="demo-badge demo-badge-full" data-i18n="demo.full">full</span>
                 <span class="demo-badge demo-badge-mainnet" data-i18n="demo.mainnet">mainnet</span>
                 <span class="demo-topbar-spacer"></span>
@@ -589,7 +589,7 @@
           </div>
           <p class="console-howto-note">
             <span class="material-icons-round" aria-hidden="true">info</span>
-            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.2-beta/</code> on the network. Not Shibetoshi, not Core.</span>
+            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.3-beta/</code> on the network. Not Shibetoshi, not Core.</span>
           </p>
         </div>
         <div class="demo-console-wrap">
@@ -601,7 +601,7 @@
               <span class="material-icons-round" aria-hidden="true">terminal</span>
               <span data-i18n="console.windowTitle">dogego node</span>
             </span>
-            <code class="demo-ua">/DogeGo:0.1.2-beta/</code>
+            <code class="demo-ua">/DogeGo:0.1.3-beta/</code>
             <span class="demo-console-live"><span class="demo-pulse"></span> <span data-i18n="console.running">Running</span></span>
           </div>
           <div class="demo-console-body" id="demo-console-log" aria-live="polite" data-i18n-aria="console.logAria"></div>
@@ -776,6 +776,12 @@
             <h3 data-i18n="extensions.items.dogevm.title">DogeVM / DogecoinVM</h3>
             <p data-i18n-html="extensions.items.dogevm.body">Metalicus DogecoinVM: ~300× faster confirmations, bridge DOGE in/out from DogeGo, DIP-21 <code>dogecoinvm:</code> pay URIs, public HTTP API for stores.</p>
           </article>
+          <article class="feature-card feature-highlight" data-doc="guide/?path=extensions%2Fcatalog%2Fpos%2Fdocs%2FUSER_GUIDE.md">
+            <span class="material-icons-round feature-icon" aria-hidden="true">point_of_sale</span>
+            <p class="ext-id" data-i18n="extensions.items.pos.id">dogego.pos</p>
+            <h3 data-i18n="extensions.items.pos.title">Point of Sale</h3>
+            <p data-i18n-html="extensions.items.pos.body">Shop till on this node. Add products and categories, with an optional picture. Till and Orders update on their own. Start a customer screen with a QR code, and choose a wallet pay button or the QR code only. Each sale gets a new wallet receive address. Mainnet + testnet.</p>
+          </article>
           <article class="feature-card feature-highlight" data-doc="guide/?path=extensions%2Fcatalog%2Fdogeos%2Fdocs%2FUSER_GUIDE.md">
             <span class="material-icons-round feature-icon" aria-hidden="true">hub</span>
             <p class="ext-id" data-i18n="extensions.items.dogeos.id">dogego.dogeos</p>
@@ -834,7 +840,7 @@
           <article class="feature-card feature-ok" data-doc="guide/?path=docs%2FEXTENSIONS.md">
             <span class="material-icons-round feature-icon" aria-hidden="true">extension</span>
             <h3 data-i18n="fullnode.live.extensions.title">Modular extensions</h3>
-            <p data-i18n-html="fullnode.live.extensions.body">Catalog / zip install, subprocess and wasm hosts, runtime permission checks, host-rendered UI panels, and dynamic RPC <code>dogego_ext_&lt;id&gt;_&lt;method&gt;</code>. See <a href="#extensions">Official extensions</a> for ZK L2, Doginals, RadioDoge, DogeOS, and BBPoW.</p>
+            <p data-i18n-html="fullnode.live.extensions.body">Catalog / zip install, subprocess and wasm hosts, runtime permission checks, host-rendered UI panels, and dynamic RPC <code>dogego_ext_&lt;id&gt;_&lt;method&gt;</code>. See <a href="#extensions">Official extensions</a> for ZK L2, Doginals, RadioDoge, DogeVM, DogeOS, BBPoW, and Point of Sale.</p>
           </article>
         </div>
       </div>
@@ -1199,7 +1205,7 @@
               </tr>
               <tr>
                 <td data-i18n="compare.rows.extensions.cap">Extensions</td>
-                <td><span class="material-icons-round compare-yes">check_circle</span> <span data-i18n="compare.rows.extensions.doge">Catalog (Doginals, ZK L2, RadioDoge, DogeVM, DogeOS, BBPoW)</span></td>
+                <td><span class="material-icons-round compare-yes">check_circle</span> <span data-i18n="compare.rows.extensions.doge">Catalog (Doginals, ZK L2, RadioDoge, DogeVM, DogeOS, BBPoW, Point of Sale)</span></td>
                 <td data-i18n="compare.rows.extensions.core">Not available</td>
               </tr>
               <tr>
@@ -1542,10 +1548,10 @@ go build -o dogego ./cmd/dogego
           <span class="material-icons-round" aria-hidden="true">hub</span>
           <div>
             <span class="footer-ua-label" data-i18n="footer.uaLabel">P2P user-agent</span>
-            <code>/DogeGo:0.1.2-beta/</code>
+            <code>/DogeGo:0.1.3-beta/</code>
           </div>
         </div>
-        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.2-beta(your-note)/</code></p>
+        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.3-beta(your-note)/</code></p>
       </div>
 
       <div class="footer-col">
@@ -1577,7 +1583,7 @@ go build -o dogego ./cmd/dogego
     </div>
 
     <div class="container footer-bottom">
-      <p data-i18n="footer.copyright">DogeGo v0.1.2-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
+      <p data-i18n="footer.copyright">DogeGo v0.1.3-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
       <p class="footer-disclaimer" data-i18n="footer.disclaimer">Mainnet rules follow Dogecoin Core (no protocol forks). DogeGo Core is separate code with native Go storage. Optional self-cert via the Docs tab (Features section) / dogego cert live-soak.</p>
     </div>
   </footer>

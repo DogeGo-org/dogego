@@ -129,7 +129,8 @@
               <span class="material-icons-round" aria-hidden="true">close</span>
             </button>
           </div>
-          <input type="search" id="guide-search" class="guide-rail-search" placeholder="Search docs…" data-i18n-placeholder="guide.search" autocomplete="off">
+          <input type="search" id="guide-search" class="guide-rail-search" placeholder="Search all docs and sections…" data-i18n-placeholder="guide.search" autocomplete="off">
+          <div id="guide-search-results" class="guide-search-results" hidden></div>
           <div id="guide-rail-sections"></div>
         </aside>
         <div class="guide-stage">
@@ -172,7 +173,7 @@
           </div>
         </div>
         <div class="container footer-bottom">
-          <p data-i18n="footer.copyright">DogeGo v0.1.2-beta · Dogecoin Node · dogego.org</p>
+          <p data-i18n="footer.copyright">DogeGo v0.1.3-beta · Dogecoin Node · dogego.org</p>
           <p class="footer-disclaimer" data-i18n="footer.disclaimer">Mainnet consensus follows Core (no protocol forks). Native Go storage; optional self-cert via Features / dogego cert live-soak.</p>
         </div>
       </footer>

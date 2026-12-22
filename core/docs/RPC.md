@@ -37,16 +37,16 @@ Each subsection will grow **copy-paste examples** (ROADMAP Phase 12). Today: met
 
 | Workflow | Methods | DogeGo notes |
 |----------|---------|--------------|
-| Submit tx | `sendrawtransaction`, `testmempoolaccept` | Witness txs rejected at admission. Dust rejects match Core: `dust` (output below `-harddustlimit`) and `rate limited free transaction` (fee misses min relay + 0.01 DOGE per output below `-dustlimit`); see [OPERATOR.md](OPERATOR.md) § Dust policy |
+| Submit tx | `sendrawtransaction`, `testmempoolaccept` | Witness txs rejected at admission. On mainnet, dust rejects match Core: `dust` (output below `-harddustlimit`) and `rate limited free transaction` (fee misses min relay + 0.01 DOGE per output below `-dustlimit`). Reboot testnet accepts non-standard txs, so the `dust` standardness reject is skipped there. The soft dust fee still applies. See [OPERATOR.md](OPERATOR.md) § Dust policy |
 | Package | `submitpackage` | Parent→child topological package; CPFP package feerate; `effective-includes` / `replaced-transactions` |
-| Policy | `getmempoolinfo`, `getrawmempool`, `setmempoolpaused` | `dogego_*` policy fields on info |
-| Persist | `savemempool`, `loadmempool`, `importmempool` | JSON `dogego_mempool.json` only |
+| Policy | `getmempoolinfo`, `getrawmempool`, `getmempoolentry`, `setmempoolpaused` | `dogego_*` policy fields on info. `bip125-replaceable` is true when the tx signals RBF or an unconfirmed ancestor does. Default `incrementalrelayfee` is 0.0001 DOGE/kB |
+| Persist | `savemempool`, `loadmempool`, `importmempool` | JSON `dogego_mempool.json` only. The file stores arrival times. `loadmempool` returns `loaded`, `skipped`, and `expired`. `importmempool` stamps the current time |
 
 ### Mining & fees
 
 | Workflow | Methods | DogeGo notes |
 |----------|---------|--------------|
-| Template | `getblocktemplate`, `submitblock`, `createauxblock`, `getauxblock` | AuxPoW era on mainnet |
+| Template | `getblocktemplate`, `submitblock`, `createauxblock`, `getauxblock` | AuxPoW era on mainnet. Packages below 0.01 DOGE/kB stay out, unless a child pays enough for the package. Coinbase fees are the fees the txs actually pay |
 | Estimates | `estimatesmartfee`, `estimatefee`, `estimaterawfee` | Heuristic / confirm-stats - not full Core estimator |
 | Local mine | `generate`, `generatetoaddress` | Testnet / regtest-style local blocks |
 

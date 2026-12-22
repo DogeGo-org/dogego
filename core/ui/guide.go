@@ -60,13 +60,15 @@ func DefaultGuideManifest() GuideManifest {
 			{
 				ID:    "mempool",
 				Title: "Mempool & relay policy",
-				Body:  "The in-memory mempool holds unconfirmed transactions this node would relay. Minimum feerates for admission come from -minrelaytxfee and the rolling floor after eviction (-incrementalrelayfee). Peer BIP133 feefilter only limits what we announce to that peer. While UTXO connect lags the live tip, txs whose parents are not yet in chainstate sit in the orphan pool and still appear on the Mempool tab. Witness (segwit) transactions are decoded for RPC but rejected on Dogecoin, same as Core policy.",
+				Body:  "The in-memory mempool holds unconfirmed transactions this node would relay. Minimum feerates for admission come from -minrelaytxfee and the rolling floor after eviction (-incrementalrelayfee, default 0.0001 DOGE/kB). Peer BIP133 feefilter only limits what we announce to that peer. While UTXO connect lags the live tip, txs whose parents are not yet in chainstate sit in the orphan pool and still appear on the Mempool tab. The Transactions list shows fee, fee rate, wait time, RBF (including a signal from an unconfirmed parent), wallet Sent or Received, and Stuck when a tx is below the 0.01 DOGE/kB miner floor. Mainnet rejects non-standard txs. Reboot testnet accepts them. Witness (segwit) transactions are decoded for RPC but rejected on Dogecoin, same as Core policy.",
 				Terms: []GuideTerm{
 					{Term: "minrelaytxfee", Explain: "Configured floor in koinu per kB (100000 ≈ 0.001 DOGE/kB default)."},
+					{Term: "incrementalrelayfee", Explain: "Default 10000 koinu/kB (0.0001 DOGE/kB). Raises the rolling minimum after eviction and the fee a replacement must pay."},
 					{Term: "mempoolminfee", Explain: "Effective local minimum from config and rolling eviction (not the max of peer feefilters)."},
+					{Term: "miner floor", Explain: "0.01 DOGE/kB. Blocks this node builds leave out cheaper packages unless a child pays for the parent. The Mempool tab marks those txs Stuck."},
 					{Term: "orphan pool", Explain: "Txs waiting for parent blocks; shown on the Mempool transactions tab during UTXO catch-up."},
 					{Term: "package limits", Explain: "Ancestor/descendant count and size caps for chained unconfirmed txs."},
-					{Term: "dogego_mempool.json", Explain: "Optional JSON persist - not interchangeable with Core mempool.dat."},
+					{Term: "dogego_mempool.json", Explain: "JSON persist of txs, fee deltas, and arrival times. Not interchangeable with Core mempool.dat. A tx already past mempoolexpiry is dropped on load."},
 				},
 			},
 			{
@@ -87,7 +89,7 @@ func DefaultGuideManifest() GuideManifest {
 					{Term: "Overview", Explain: "Sync progress (headers vs contiguous bodies), quick search, network stats, optional raw summary JSON."},
 					{Term: "Send / Receive", Explain: "Built-in HD wallet: sendtoaddress, optional PQ OP_RETURN or carrier (pq_mode), QR receive address, history list."},
 					{Term: "Explorer", Explain: "Height, block hash, txid, or address lookup via local tx index + rawblocks."},
-					{Term: "Mempool", Explain: "Live pool size, orphan txs during UTXO catch-up, feerates, relay policy, pause/resume admission."},
+					{Term: "Mempool", Explain: "Live pool size, fee and fee rate, wait time, RBF, Stuck, wallet Sent or Received, relay policy, pause/resume admission."},
 					{Term: "Analytics", Explain: "Charts from embedded sidecar Pebble store (optional at setup)."},
 					{Term: "Features", Explain: "Parity dashboard: summary counts, why try DogeGo, live node flags, roadmap, backlog, capability categories, searchable RPC table (GET /api/capabilities)."},
 					{Term: "Docs", Explain: "Merged documentation: sync/P2P/mempool concepts, integration, operator runbooks, embedded markdown viewer."},

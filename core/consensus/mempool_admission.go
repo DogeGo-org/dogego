@@ -46,6 +46,10 @@ type MempoolAdmission struct {
 	SkipMinRelayFee  bool           // when true, skip per-tx min relay (caller validated package feerate)
 	Net              chain.Network  // chain for maturity and script flags
 	Standard         StandardPolicy // relay standardness; zero value uses DefaultStandardPolicy()
+	// AcceptNonStandard skips IsStandardTx and AreInputsStandard (Core
+	// fRequireStandard = false, the testnet default). The zero value enforces
+	// standardness, so an admission built without a network stays strict.
+	AcceptNonStandard bool
 	MaxAbsurdFeeKoinu int64 // 0 uses DefaultMaxAbsurdTxFeeKoinu; negative disables absurd-fee check
 	// Package limits (0 = Core defaults).
 	MaxMempoolAncestors         int
@@ -68,6 +72,9 @@ func NewMempoolAdmissionWithUtxo(pool MempoolPool, conflict MempoolConflictPool,
 		Index:   index,
 		Pool:    conflict,
 		Net:     net,
+		// Core chainparams: mainnet requires standard transactions, testnet
+		// relays and mines non-standard ones.
+		AcceptNonStandard: !net.RequireStandard(),
 	}
 	if rbf, ok := conflict.(MempoolRBFPool); ok {
 		adm.RBFPool = rbf
@@ -134,7 +141,13 @@ func (a MempoolAdmission) standardPolicy() StandardPolicy {
 }
 
 // CheckStandard applies Core IsStandardTx and AreInputsStandard mempool policy.
+// Both checks are skipped when AcceptNonStandard is set (Core fRequireStandard
+// = false). Consensus checks, fees, sigop limits and script verification are
+// separate and always run.
 func (a MempoolAdmission) CheckStandard(tx *wire.Tx) error {
+	if a.AcceptNonStandard {
+		return nil
+	}
 	pol := a.standardPolicy()
 	// Dust uses the static relay rate (Core ::dustRelayFee). a.MinRelayFeePerKB folds in
 	// the rolling mempool minimum and peer feefilters; a busy mempool must not turn a

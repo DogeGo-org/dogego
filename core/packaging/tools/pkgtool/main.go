@@ -5,7 +5,7 @@
 
 // Command pkgtool supports the release packaging scripts in packaging/:
 //
-//	pkgtool version [-numeric]           print the release version (0.1.2-beta, or 0.1.2)
+//	pkgtool version [-numeric]           print the release version (0.1.3-beta, or 0.1.3)
 //	pkgtool images -out DIR [-logo PNG]  render installer artwork, icons and dogego.ico
 //	pkgtool manifest -dist DIR           write .sha256 sidecars, checksums.txt and manifest.json
 //
