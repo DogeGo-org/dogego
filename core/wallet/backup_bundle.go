@@ -108,7 +108,7 @@ func installBackupTwoFA(walletPath string, raw []byte, overwrite bool) error {
 		}
 	}
 	tmp := dest + ".tmp"
-	if err := os.WriteFile(tmp, bytes.TrimSpace(raw), 0o600); err != nil {
+	if err := writeFileSync(tmp, bytes.TrimSpace(raw), 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, dest); err != nil {
@@ -132,7 +132,7 @@ func stripBackupTwoFA(walletPath string, original []byte) error {
 		return err
 	}
 	tmp := walletPath + ".strip-tmp"
-	if err := os.WriteFile(tmp, out, 0o600); err != nil {
+	if err := writeFileSync(tmp, out, 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, walletPath); err != nil {

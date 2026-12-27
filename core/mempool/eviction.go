@@ -6,8 +6,10 @@
 package mempool
 
 import (
+	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"dogego/wire"
 )
@@ -18,12 +20,12 @@ type FeeRateKoinuPerKB map[string]int64
 // RemoveByTxID drops a pooled transaction by RPC display txid.
 func (p *Pool) RemoveByTxID(displayTxid string) bool {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.removeByDisplayTxidLocked(displayTxid)
-}
-
-func deserializeTxCached(raw []byte) (*wire.Tx, error) {
-	return wire.DeserializeTx(raw)
+	ok := p.removeByDisplayTxidLocked(displayTxid)
+	p.mu.Unlock()
+	if ok {
+		p.notifyRemoved(displayTxid)
+	}
+	return ok
 }
 
 // mempoolLeafTxIDs returns txids that have no in-pool children (safe eviction leaves).
@@ -67,35 +69,44 @@ func (p *Pool) EvictLowestFeeRateLeaf(feeRates FeeRateKoinuPerKB) (string, error
 
 // EvictLowestAncestorFeeRateLeaf removes a leaf whose ancestor package has the lowest fee rate (koinu/kB).
 func (p *Pool) EvictLowestAncestorFeeRateLeaf(feesKoinu map[string]int64, sizes map[string]int) (string, error) {
-	leaves, err := p.mempoolLeafTxIDs()
+	worst, _, _, err := p.lowestAncestorFeeRateLeaf(feesKoinu, sizes, nil)
 	if err != nil {
 		return "", err
 	}
-	if len(leaves) == 0 {
-		return "", nil
-	}
-	worst := leaves[0]
-	worstRate := int64(math.MaxInt64)
-	for _, id := range leaves {
-		pkg, err := p.PackageStatsForTxID(id, feesKoinu, sizes)
-		if err != nil || pkg.AncestorSize <= 0 {
-			continue
-		}
-		ancFees := p.MiningAncestorFeesKoinu(pkg, id)
-		rate := ancFees * 1000 / int64(pkg.AncestorSize)
-		if rate < worstRate {
-			worstRate = rate
-			worst = id
-		}
-	}
-	if p.RemoveByTxID(worst) {
+	if worst != "" && p.RemoveByTxID(worst) {
 		return worst, nil
 	}
 	return "", nil
 }
 
+// lowestAncestorFeeRateLeaf picks the leaf whose ancestor package has the lowest
+// fee rate (koinu/kB), ignoring ids in skip. id is "" when no leaf can be scored.
+func (p *Pool) lowestAncestorFeeRateLeaf(feesKoinu map[string]int64, sizes map[string]int, skip []string) (id string, pkg PackageStats, rate int64, err error) {
+	leaves, err := p.mempoolLeafTxIDs()
+	if err != nil {
+		return "", PackageStats{}, 0, err
+	}
+	rate = math.MaxInt64
+	for _, leaf := range leaves {
+		if slices.Contains(skip, leaf) {
+			continue
+		}
+		st, err := p.PackageStatsForTxID(leaf, feesKoinu, sizes)
+		if err != nil || st.AncestorSize <= 0 {
+			continue
+		}
+		r := p.MiningAncestorFeesKoinu(st, leaf) * 1000 / int64(st.AncestorSize)
+		if r < rate {
+			id, pkg, rate = leaf, st, r
+		}
+	}
+	return id, pkg, rate, nil
+}
+
 // AddWithEviction stores rawTx, evicting lowest ancestor-package-fee leaves until there is room.
-// The candidate must pay a higher ancestor-package feerate than the evicted leaf (Core mempool replacement policy).
+// The candidate must pay a higher feerate than every leaf it pushes out (Core
+// TrimToSize drops the new tx itself otherwise), and each eviction raises the
+// rolling minimum fee. Parents of the candidate are never evicted for it.
 func (p *Pool) AddWithEviction(rawTx []byte, feesKoinu map[string]int64, sizes map[string]int) error {
 	if len(rawTx) == 0 {
 		return fmt.Errorf("empty tx")
@@ -110,37 +121,32 @@ func (p *Pool) AddWithEviction(rawTx []byte, feesKoinu map[string]int64, sizes m
 	if candSize <= 0 {
 		candSize = len(rawTx)
 	}
-	const maxEvictions = 64
+	// One 100 kB tx can need the room of several hundred small ones.
+	const maxEvictions = 1024
 	for attempt := 0; attempt <= maxEvictions; attempt++ {
 		p.PruneExpired()
-		err := p.Add(rawTx)
+		err := p.add(rawTx, true)
 		if err == nil {
 			return nil
 		}
-		if !p.IsFull() {
+		// Compare with the candidate size. A pool a few bytes under the cap is
+		// not full by itself, and used to reject new txs without evicting.
+		if errors.Is(err, ErrSpendConflict) || !p.NeedsEvictionFor(len(rawTx)) {
 			return err
 		}
-		evicted, eerr := p.EvictLowestAncestorFeeRateLeaf(feesKoinu, sizes)
-		if eerr != nil {
+		parents, _ := p.AdmissionAncestorTxIDs(tx)
+		worst, pkg, rate, lerr := p.lowestAncestorFeeRateLeaf(feesKoinu, sizes, parents)
+		if lerr != nil || worst == "" {
 			return err
 		}
-		if evicted == "" {
-			return err
+		// Compare before removing: the package stats of a removed tx are gone.
+		if candRate := candPkgFee * 1000 / int64(candSize); candPkgFee > 0 && candRate <= rate {
+			return fmt.Errorf("mempool full: feerate %d <= lowest pooled %d", candRate, rate)
 		}
-		if evPkg, err := p.PackageStatsForTxID(evicted, feesKoinu, sizes); err == nil && evPkg.AncestorSize > 0 {
-			p.trackPackageRemoved(evPkg.AncestorFeesKoinu, evPkg.AncestorSize)
+		if !p.RemoveByTxID(worst) {
+			continue // left the pool meanwhile, so there may be room now
 		}
-		if candSize > 0 && candPkgFee > 0 {
-			evPkg, err := p.PackageStatsForTxID(evicted, feesKoinu, sizes)
-			if err == nil && evPkg.AncestorSize > 0 {
-				evAnc := p.MiningAncestorFeesKoinu(evPkg, evicted)
-				evRate := evAnc * 1000 / int64(evPkg.AncestorSize)
-				candRate := candPkgFee * 1000 / int64(candSize)
-				if candRate <= evRate {
-					return fmt.Errorf("mempool full: feerate %d <= evicted %d", candRate, evRate)
-				}
-			}
-		}
+		p.trackPackageRemoved(pkg.AncestorFeesKoinu, pkg.AncestorSize)
 	}
 	return fmt.Errorf("mempool full (%d): eviction limit reached", p.max)
 }

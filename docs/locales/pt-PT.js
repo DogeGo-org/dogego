@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> ou <code>./dogego node -network mainnet</code>",
     "step3Title": "Abrir o painel",
     "step3Body": "Browser em <code>localhost:2013</code>. A primeira execução abre o assistente de configuração.",
-    "note": "O user-agent P2P anuncia <code>/DogeGo:0.1.3-beta/</code> na rede. Nem Shibetoshi, nem Dogecoin Core.",
+    "note": "O user-agent P2P anuncia <code>/DogeGo:0.1.4-beta/</code> na rede. Nem Shibetoshi, nem Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "A executar",
     "logAria": "Registo de arranque do nó",
     "lines": [
-      "DogeGo 0.1.3-beta (1.14.9) · Nó Dogecoin completo muito mais rápido",
+      "DogeGo 0.1.4-beta (1.14.9) · Nó Dogecoin completo muito mais rápido",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  assistente de config na primeira execução",
       "JSON-RPC  http://127.0.0.1:22555/  (auth cookie quando ativada)",
@@ -533,7 +533,7 @@
       },
       "disk": {
         "title": "Proteção de espaço em disco",
-        "body": "Monitoriza o espaço livre no volume datadir (cerca de 30 s). Com <strong>1 GiB ou menos</strong>, o aviso no Painel e a notificação opcional na bandeja/ambiente de trabalho alertam-no; a transferência de corpos de bloco completos <strong>pausa</strong> até haver mais de 1 GiB livres (retoma automaticamente depois de libertar ou aumentar o disco). A sync de cabeçalhos pode continuar."
+        "body": "Monitoriza o espaço livre no volume datadir (cerca de 30 s). Com <strong>4 GiB ou menos</strong>, o aviso no Painel e a notificação opcional na bandeja/ambiente de trabalho alertam-no; a transferência de corpos de bloco completos <strong>pausa</strong> até haver mais de 4 GiB livres (retoma automaticamente depois de libertar ou aumentar o disco). A sync de cabeçalhos pode continuar. Com <strong>2 GiB ou menos</strong> o nó encerra de forma limpa."
       },
       "firewall": {
         "title": "Firewall e pré-voo",
@@ -921,7 +921,7 @@
   "footer": {
     "tagline": "Nó Dogecoin completo muito mais rápido, escrito em Go e operado a partir do browser.",
     "uaLabel": "User-agent P2P",
-    "uaNote": "Anuncia como DogeGo na rede. Nem Shibetoshi, nem Dogecoin Core. Comentário opcional: <code>/DogeGo:0.1.3-beta(a-sua-nota)/</code>",
+    "uaNote": "Anuncia como DogeGo na rede. Nem Shibetoshi, nem Dogecoin Core. Comentário opcional: <code>/DogeGo:0.1.4-beta(a-sua-nota)/</code>",
     "productHeading": "Produto",
     "productFullnode": "Nó completo",
     "productRoadmap": "Roadmap",
@@ -936,7 +936,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Portas e redes",
-    "copyright": "DogeGo v0.1.3-beta · Nó Dogecoin · dogego.org",
+    "copyright": "DogeGo v0.1.4-beta · Nó Dogecoin · dogego.org",
     "disclaimer": "As regras da mainnet seguem o Dogecoin Core (sem forks de protocolo). O DogeGo Core é código separado, com armazenamento Go nativo. Autocertificação opcional no separador Docs (secção Funcionalidades) / dogego cert live-soak.",
     "devDocs": "Documentação",
     "devCredits": "Créditos"

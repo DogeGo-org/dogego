@@ -36,9 +36,9 @@ const (
 	recSize  = 64
 	hdrSize  = 64
 	magic    = "DGBS"
-	// version 4 rebuilds the ring so payout addresses added to the pool table
+	// version 5 rebuilds the ring so payout addresses added to the pool table
 	// are attributed on blocks that were indexed before the table changed.
-	version = 4
+	version = 5
 	// Bands is the number of transfer-size buckets per block (see BandEdges).
 	Bands = 8
 

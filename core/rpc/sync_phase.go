@@ -84,11 +84,13 @@ func EffectiveIBDDisplayProgress(localTip, contiguousRaw, peerStartHeight int64,
 	}
 	if peerStartHeight > 0 && int64(peerStartHeight) > localTip {
 		hdr := HeaderIBDProgress(localTip, peerStartHeight)
-		if body < 0.01 {
-			return hdr
-		}
-		if hdr > body {
-			return hdr
+		// Body coverage of the local header tip can be 100% while that tip
+		// still trails the network. Show the header gap instead of "done".
+		if hdr < 1 {
+			if body < 0.01 || body >= 1 || hdr > body {
+				return hdr
+			}
+			return body
 		}
 	}
 	return body

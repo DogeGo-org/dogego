@@ -29,7 +29,8 @@ type MempoolAncestorPackagePool interface {
 	AdmissionPackageSizes(tx *wire.Tx, feesKoinu map[string]int64, sizes map[string]int) (ancestorSize, descendantSize int, err error)
 }
 
-// CheckMinRelayFeeMempool applies min relay fee to the tx or its in-mempool ancestor package.
+// CheckMinRelayFeeMempool applies min relay fee to a new tx on its own fee (Core), or to the
+// ancestor package of a tx that is already pooled.
 func CheckMinRelayFeeMempool(tx *wire.Tx, view PrevOutView, pool MempoolAncestorPackagePool, feePerKB uint64) error {
 	if feePerKB == 0 || tx == nil {
 		return nil
@@ -39,10 +40,15 @@ func CheckMinRelayFeeMempool(tx *wire.Tx, view PrevOutView, pool MempoolAncestor
 		return err
 	}
 	sz := len(tx.SerializeForHash())
+	id := txidDisplayFromLE(tx.TxHash())
+	pooled := false
 	if pool != nil {
+		_, err := pool.GetRawByTxID(id)
+		pooled = err == nil
+	}
+	if pooled {
 		fees := BuildMempoolFeesKoinuFromPool(pool, view)
 		sizes, _ := pool.BuildMempoolSizes()
-		id := txidDisplayFromLE(tx.TxHash())
 		if af, asz, err := pool.AncestorPackageFeeSize(id, fees, sizes); err == nil && asz > 0 {
 			fee = af
 			sz = asz

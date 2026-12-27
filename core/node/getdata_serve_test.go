@@ -206,11 +206,13 @@ func TestHandleInboundGetDataBlockBatchCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = raw.Close() })
 	base, _ := store.TestMinimalBlock()
 	var entries []wire.InvEntry
-	for i := 0; i < 17; i++ {
+	for i := 0; i < maxServeBlocksPerGetData+1; i++ {
 		payload := append([]byte(nil), base...)
 		payload[76] ^= byte(i + 1)
+		payload[77] ^= byte((i + 1) >> 8)
 		id := pow.BlockHashLE(payload[:80])
 		if err := raw.Put(id, payload); err != nil {
 			t.Fatal(err)
@@ -262,9 +264,9 @@ func TestHandleInboundGetDataBlockBatchCap(t *testing.T) {
 }
 
 func TestHandleInboundGetData_TxBatchCap(t *testing.T) {
-	pool := mempool.New(20)
+	pool := mempool.New(0)
 	var entries []wire.InvEntry
-	for i := 0; i < 9; i++ {
+	for i := 0; i < maxServeTxsPerGetData+1; i++ {
 		var buf bytes.Buffer
 		_ = binary.Write(&buf, binary.LittleEndian, int32(1))
 		_ = wire.WriteCompactSize(&buf, 1)
@@ -342,19 +344,21 @@ func TestHandleInboundGetData_MixedBatchCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = raw.Close() })
 	base, _ := store.TestMinimalBlock()
 	var entries []wire.InvEntry
-	for i := 0; i < 17; i++ {
+	for i := 0; i < maxServeBlocksPerGetData+1; i++ {
 		payload := append([]byte(nil), base...)
 		payload[76] ^= byte(i + 1)
+		payload[77] ^= byte((i + 1) >> 8)
 		id := pow.BlockHashLE(payload[:80])
 		if err := raw.Put(id, payload); err != nil {
 			t.Fatal(err)
 		}
 		entries = append(entries, wire.InvEntry{Type: wire.InvTypeBlock, Hash: id})
 	}
-	pool := mempool.New(20)
-	for i := 0; i < 9; i++ {
+	pool := mempool.New(0)
+	for i := 0; i < maxServeTxsPerGetData+1; i++ {
 		var buf bytes.Buffer
 		getdataTestTxWrite(&buf, i)
 		rawTx := buf.Bytes()

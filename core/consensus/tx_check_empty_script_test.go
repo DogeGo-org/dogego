@@ -11,13 +11,13 @@ import (
 	"dogego/wire"
 )
 
-func TestCheckTransactionRejectsEmptyScriptPubKey(t *testing.T) {
+func TestCheckTransactionAllowsEmptyScriptPubKey(t *testing.T) {
 	tx := &wire.Tx{
 		Version: 1,
 		Vin:     []wire.TxIn{{PrevHash: [32]byte{2}, PrevIdx: 0, Sequence: 0xffffffff}},
 		Vout:    []wire.TxOut{{Value: 1, PkScript: nil}},
 	}
-	if err := CheckTransaction(tx, false); err == nil {
-		t.Fatal("expected empty scriptPubKey error")
+	if err := CheckTransaction(tx, false); err != nil {
+		t.Fatalf("Core allows an empty scriptPubKey: %v", err)
 	}
 }

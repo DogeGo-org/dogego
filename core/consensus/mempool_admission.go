@@ -23,6 +23,21 @@ var ErrSpendOnChain = errors.New("consensus: outpoint already spent on chain")
 // Core treats that as "already have" and does not keep it in the mempool.
 var ErrTxAlreadyInBlock = errors.New("consensus: transaction already in block")
 
+// ErrTxInMempool is returned when the same txid is already pooled (Core txn-already-in-mempool).
+// Most connected peers offer each tx, so this is routine and not a peer fault.
+var ErrTxInMempool = errors.New("consensus: transaction already in mempool")
+
+// mempoolContainsPool is the optional txid lookup used for ErrTxInMempool.
+type mempoolContainsPool interface {
+	ContainsTxID(rpcTxid string) bool
+}
+
+// mayHavePooledParent is false only when the pool can tell that tx spends no pooled output.
+func mayHavePooledParent(pool interface{}, tx *wire.Tx) bool {
+	p, ok := pool.(interface{ HasPooledParent(*wire.Tx) bool })
+	return !ok || p.HasPooledParent(tx)
+}
+
 // MempoolConflictPool reports in-mempool double spends (BIP133-style pool conflict).
 type MempoolConflictPool interface {
 	SpendsOutpoint(rpcTxid string, vout uint32) bool
@@ -83,38 +98,19 @@ func NewMempoolAdmissionWithUtxo(pool MempoolPool, conflict MempoolConflictPool,
 }
 
 // CheckSpendConflicts rejects inputs that double-spend in the mempool or on stored chain blocks.
-// When RBFPool is set, BIP125-signaling conflicts may be removed if the candidate pays a higher fee rate.
+// With RBFPool set, conflicts that tx is allowed to replace pass. The pool is not changed here.
 func (a MempoolAdmission) CheckSpendConflicts(tx *wire.Tx) error {
 	if tx == nil {
 		return fmt.Errorf("consensus: nil transaction")
 	}
-	err := a.checkSpendConflictsOnce(tx)
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, ErrSpendInMempool) || a.RBFPool == nil {
-		return err
-	}
-	if rbfErr := TryResolveMempoolRBFConflicts(tx, a.RBFPool, a.View, a.FullRBF); rbfErr != nil {
-		if errors.Is(rbfErr, ErrRBFInsufficientFee) || errors.Is(rbfErr, ErrRBFNotReplaceable) ||
-			errors.Is(rbfErr, ErrRBFTxTooManyDescendants) || errors.Is(rbfErr, ErrRBFTooManyConflicts) ||
-			errors.Is(rbfErr, ErrRBFNewUnconfirmedInput) {
-			return rbfErr
-		}
-		return err
-	}
-	return a.checkSpendConflictsOnce(tx)
-}
-
-func (a MempoolAdmission) checkSpendConflictsOnce(tx *wire.Tx) error {
+	pooled := -1
 	for i := range tx.Vin {
 		in := &tx.Vin[i]
 		if IsNullOutpoint(in) {
 			continue
 		}
-		txid := txidDisplayFromLE(in.PrevHash)
-		if a.Pool != nil && a.Pool.SpendsOutpoint(txid, in.PrevIdx) {
-			return fmt.Errorf("%w (input %d)", ErrSpendInMempool, i)
+		if pooled < 0 && a.Pool != nil && a.Pool.SpendsOutpoint(txidDisplayFromLE(in.PrevHash), in.PrevIdx) {
+			pooled = i
 		}
 		if a.Chain != nil {
 			spent, err := a.Chain.OutpointSpent(in.PrevHash, in.PrevIdx)
@@ -126,7 +122,14 @@ func (a MempoolAdmission) checkSpendConflictsOnce(tx *wire.Tx) error {
 			}
 		}
 	}
-	return nil
+	if pooled < 0 {
+		return nil
+	}
+	if a.RBFPool == nil {
+		return fmt.Errorf("%w (input %d)", ErrSpendInMempool, pooled)
+	}
+	_, err := planMempoolRBF(tx, a.RBFPool, a.View, a.FullRBF)
+	return err
 }
 
 func (a MempoolAdmission) standardPolicy() StandardPolicy {

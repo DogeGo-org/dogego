@@ -20,8 +20,8 @@ func TestShouldAutoRecoverHeaderSync(t *testing.T) {
 	if !shouldAutoRecoverHeaderSync(errors.New("write tcp 127.0.0.1:22556->1.2.3.4:22556: wsasend: An established connection was aborted by the software in your host machine")) {
 		t.Fatal("transport abort")
 	}
-	if shouldAutoRecoverHeaderSync(errors.New("headers: fork rejected (insufficient chain work)")) {
-		t.Fatal("fork reject should not auto-recover")
+	if !shouldAutoRecoverHeaderSync(errors.New("headers: fork rejected (insufficient chain work)")) {
+		t.Fatal("fork reject should auto-recover")
 	}
 	if !shouldAutoRecoverHeaderSync(errors.New("headers: rewound journal to height 240 (retry getheaders)")) {
 		t.Fatal("rewind retry")

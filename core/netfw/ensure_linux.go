@@ -15,6 +15,11 @@ import (
 
 func platformName() string { return "linux" }
 
+func removePlatform() error {
+	_ = exec.Command("ufw", "delete", "allow", "22556/tcp").Run()
+	return nil
+}
+
 func presentPlatform(cfg Config) bool {
 	switch detectBackend() {
 	case backendUFW:

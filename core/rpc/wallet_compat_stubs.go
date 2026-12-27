@@ -725,12 +725,9 @@ func execImportPrivKey(chainName string, paths *DataPaths, j HeaderJournal, raw 
 	}
 	if err := paths.WalletImportPrivKey(wif); err != nil {
 		if code, msg := rpcWalletOpErr(err); code != 0 {
-			if code == -13 {
-				return nil, code, msg
-			}
-			return nil, -5, "Invalid private key encoding"
+			return nil, code, msg
 		}
-		return nil, -5, "Invalid private key encoding"
+		return nil, -5, err.Error()
 	}
 	if importLabel != "" && paths.WalletSetLabel != nil {
 		if addr, err := addressFromWIF(chainName, wif); err == nil && addr != "" {

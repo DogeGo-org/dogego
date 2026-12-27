@@ -9,6 +9,8 @@ package netfw
 
 func platformName() string { return "unsupported" }
 
+func removePlatform() error { return nil }
+
 func presentPlatform(cfg Config) bool { return true }
 
 func ensurePlatform(cfg Config) Result {

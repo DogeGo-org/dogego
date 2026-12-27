@@ -177,7 +177,7 @@ func (e *DGRBridgeEnv) ingestFromRelay(cmd string, payload []byte) {
 			utxo = bs.Utxo
 		}
 		if err := AdmitInboundTx(payload, "dgr-relay", mw, mb, pool, orphans, utxo, txIx, rb, j, e.Network, 0, e.FullRBF, e.Standard, e.MempoolLimits); err != nil {
-			if !errors.Is(err, ErrWitnessTxRejected) && !errors.Is(err, consensus.ErrOrphanTx) && !errors.Is(err, consensus.ErrTxAlreadyInBlock) && !errors.Is(err, consensus.ErrSpendOnChain) {
+			if !errors.Is(err, ErrWitnessTxRejected) && !errors.Is(err, consensus.ErrOrphanTx) && !errors.Is(err, consensus.ErrTxAlreadyInBlock) && !errors.Is(err, consensus.ErrSpendOnChain) && !errors.Is(err, consensus.ErrTxInMempool) {
 				applog.Line("mempool", "DGR tx rejected: "+err.Error())
 			}
 			return

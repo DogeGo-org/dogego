@@ -307,7 +307,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// by local chain data load (headers.bin, blk*.dat probe, indexes).
 	var j *store.HeaderJournal
 	lateUI := &ui.LateRefs{}
-	pool := mempool.New(5000)
+	pool := mempool.New(0) // Core limits the pool by bytes (-maxmempool), not by transaction count
 	pool.SetPolicy(cfg.MaxMempoolMB, cfg.MempoolExpiryHours)
 	pool.SetIncrementalRelayFeePerKB(consensus.IncrementalRelayFeePerKB())
 	pool.SetTipHeightFn(func() int64 {
@@ -491,7 +491,11 @@ func Run(ctx context.Context, cfg Config) error {
 	var earlyRPC *rpc.EarlyServer
 	var nodeRPCAuth *rpc.RPCAuth
 	if cfg.RPCAddr != "" {
-		nodeRPCAuth = buildNodeRPCAuth(cfg, chainDataAbs)
+		var authErr error
+		nodeRPCAuth, authErr = buildNodeRPCAuth(cfg, chainDataAbs)
+		if authErr != nil {
+			return fmt.Errorf("rpc auth: %w", authErr)
+		}
 		es, err := rpc.StartEarlyListen(cfg.RPCAddr, cfg.RpcTLS, nodeRPCAuth, func(err error) {
 			runtimeSvc.SetRPCListening(false)
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -1195,13 +1199,17 @@ func Run(ctx context.Context, cfg Config) error {
 	localServices = chain.EffectiveP2PServices(p, filterIx != nil, cfg.DogeGoRelayCGNAT.AdvertiseServiceBit(), cfg.FullNode)
 	if cfg.EnableWallet {
 		wpath := filepath.Join(chainRoot, "wallet.json")
+		_, walletStatErr := os.Stat(wpath)
+		walletCreated := os.IsNotExist(walletStatErr)
 		disk, err = wallet.LoadOrCreate(wpath, p.PubkeyHashAddrID)
 		if err != nil {
 			return fmt.Errorf("wallet: %w", err)
 		}
 		lateUI.Wallet.Store(disk)
 		defer disk.Close()
-		if cfg.Network == chain.MainnetDogecoin && !disk.IsEncrypted() {
+		if walletCreated && !disk.IsEncrypted() {
+			applog.Line("wallet", "SECURITY: new wallet.json is not encrypted. Run encryptwallet before storing funds.")
+		} else if cfg.Network == chain.MainnetDogecoin && !disk.IsEncrypted() {
 			applog.Line("wallet", "SECURITY: mainnet wallet.json is not encrypted; run encryptwallet before storing funds")
 		}
 		if cfg.EffectiveFile.UACommentUseNodeTipEnabled() && !disk.NodeTipEnabled() {
@@ -3033,7 +3041,8 @@ func Run(ctx context.Context, cfg Config) error {
 		} else if last := headerSyncLastFailure(); last != nil {
 			noteHeaderSyncFailure(last)
 		}
-		if !startHeaderBackgroundRecovery() {
+		started := startHeaderBackgroundRecovery()
+		if !started {
 			NoteHeaderRecoveryKickSuppressed()
 			syncActivity.mu.Lock()
 			now := time.Now()
@@ -3073,9 +3082,13 @@ func Run(ctx context.Context, cfg Config) error {
 				})
 			}
 		}
-		select {
-		case headerRecoverKickCh <- struct{}{}:
-		default:
+		// Re-arm only when this call actually started recovery. Re-arming while a
+		// pass is already running fed the same kick back into the peer loop.
+		if started {
+			select {
+			case headerRecoverKickCh <- struct{}{}:
+			default:
+			}
 		}
 		return true
 	}
@@ -4914,8 +4927,10 @@ func Run(ctx context.Context, cfg Config) error {
 						break
 					}
 					if errors.Is(err, consensus.ErrOrphanTx) {
+						view := consensus.AdmissionPrevOutViewWithUtxo(pool, utxoCache, txIx, rbStore)
+						RequestOrphanParents(mw, pl, pool, orphans, txIx, view)
 						applog.Line("mempool", fmt.Sprintf("P2P tx orphan stored (%d bytes, pending parents)", len(pl)))
-					} else {
+					} else if !errors.Is(err, consensus.ErrTxInMempool) {
 						HandleInboundTxAdmissionFailure(pl, connectedAddr, mw, misbehavior, err)
 						applog.Line("mempool", "P2P tx rejected: "+err.Error())
 					}
@@ -4925,6 +4940,7 @@ func Run(ctx context.Context, cfg Config) error {
 				trackInboundMempoolFee(pl)
 				if peerMgr != nil {
 					peerMgr.NotePeerTx(connectedAddr)
+					peerMgr.BroadcastTx(pl, connectedAddr, pool, utxoCache, txIx, rbStore)
 				} else {
 					primaryLastTx = time.Now()
 				}
@@ -5026,6 +5042,12 @@ func Run(ctx context.Context, cfg Config) error {
 					break
 				}
 				applog.Line("net", "reject: "+rj.String())
+			case "mempool":
+				if cfg.FullNode && pool != nil {
+					if err := ReplyMempoolRequest(mw, pool, utxoCache, txIx, rbStore, peerFeeFilters.For(connectedAddr), nil); err != nil {
+						applog.Line("mempool", "mempool reply: "+err.Error())
+					}
+				}
 			case "feefilter":
 				fee, err := wire.DecodeFeeFilterPayload(pl)
 				if err != nil {

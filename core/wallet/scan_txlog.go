@@ -76,6 +76,25 @@ func (w *Disk) ListScannedTx() []ScannedTx {
 	return out
 }
 
+// importedLookaheadUsedLocked reports whether this batch used the last derived
+// receive or change address of an imported seed. Call it before the top-up, while
+// that address is still the end of the lookahead.
+func (w *Disk) importedLookaheadUsedLocked(lookup func(string) bool) bool {
+	if lookup == nil {
+		return false
+	}
+	for i := range w.importedHD {
+		acc := &w.importedHD[i]
+		if n := len(acc.Receive); n > 0 && lookup(acc.Receive[n-1]) {
+			return true
+		}
+		if n := len(acc.Change); n > 0 && lookup(acc.Change[n-1]) {
+			return true
+		}
+	}
+	return false
+}
+
 // priorReceiveRows returns confirmed receive rows strictly below beforeHeight.
 func (w *Disk) priorReceiveRows(beforeHeight int64) []ScannedTx {
 	all := w.ListScannedTx()
@@ -187,6 +206,7 @@ func (w *Disk) rescanBlocksThrough(j *store.HeaderJournal, raw *store.RawBlockSt
 			return err
 		}
 	}
+	lookaheadRestarts := 0
 	for from := startHeight; from <= endHeight; {
 		if yield != nil {
 			if err := yield(); err != nil {
@@ -205,10 +225,23 @@ func (w *Disk) rescanBlocksThrough(j *store.HeaderJournal, raw *store.RawBlockSt
 		w.mu.Lock()
 		w.mergeScannedFromHeightLocked(from, rows)
 		var saveErr error
+		extended := false
 		if len(rows) > 0 {
 			// Core tops up its keypool while rescanning, so a seed used past
-			// the lookahead is followed from the next blocks on.
-			st.addScripts(w.topUpImportedHDLocked(rowAddressLookup(rows)))
+			// the lookahead is followed from the next blocks on. Using an address
+			// that was already inside the lookahead only tops the pool up. Those
+			// new keys were not reachable in blocks this pass already walked.
+			oldRecv := int(w.hdMaxReceiveIndexLocked())
+			oldChg := int(w.hdMaxChangeIndexLocked())
+			lookup := rowAddressLookup(rows)
+			importedEdge := w.importedLookaheadUsedLocked(lookup)
+			added := w.topUpImportedHDLocked(lookup)
+			added = append(added, w.topUpPrimaryHDLocked(lookup)...)
+			if len(added) > 0 {
+				st.addScripts(added)
+				highestRecv, highestChg := w.highestUsedPrimaryHDLocked(lookup)
+				extended = importedEdge || highestRecv >= oldRecv || highestChg >= oldChg
+			}
 			saveErr = w.saveLocked()
 		}
 		w.mu.Unlock()
@@ -217,6 +250,18 @@ func (w *Disk) rescanBlocksThrough(j *store.HeaderJournal, raw *store.RawBlockSt
 		}
 		if err := w.persistScannedMergeToDBThrough(from, to, rows, hexByID); err != nil {
 			return err
+		}
+		// Addresses past the old lookahead can already have coins in blocks
+		// this pass already walked. Scan again from the start, with a cap.
+		if extended && lookaheadRestarts < 8 {
+			lookaheadRestarts++
+			tracked = w.TrackedScripts()
+			st = newScanState(tracked, pkhVer, shVer, nil)
+			from = 0
+			startHeight = 0
+			replaceOwned = true
+			clonedOwned = false
+			continue
 		}
 		from = to + 1
 	}

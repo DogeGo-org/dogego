@@ -173,3 +173,38 @@ func TestFindLocatorForkHeightUnknownHashesReturnZero(t *testing.T) {
 		t.Fatalf("tip locator: fork %d want %d err %v", fork, tipH, err)
 	}
 }
+
+func TestFindLocatorForkHeightMidChain(t *testing.T) {
+	dir := t.TempDir()
+	p, err := chain.ParamsFor(chain.RebootTestnet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g80, err := pow.Header80FromParams(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := OpenHeaderJournal(filepath.Join(dir, "headers.bin"), g80[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevID := pow.BlockHashLE(g80[:])
+	var at15 [32]byte
+	for i := 0; i < 20; i++ {
+		h := append([]byte(nil), g80[:]...)
+		copy(h[4:36], prevID[:])
+		h[76] = byte(i + 1)
+		h[77] = byte(i / 256)
+		if err := j.AppendHeaders([][]byte{h}); err != nil {
+			t.Fatal(err)
+		}
+		prevID = pow.BlockHashLE(h)
+		if i == 14 {
+			at15 = prevID
+		}
+	}
+	fork, err := FindLocatorForkHeight(j, [][32]byte{at15})
+	if err != nil || fork != 15 {
+		t.Fatalf("mid-chain locator: fork %d want 15 err %v", fork, err)
+	}
+}

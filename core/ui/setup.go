@@ -158,10 +158,11 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 	}
 	baseURL := publicDashboardURL(scheme, listenAddr, ln)
 	if trustPrivateDashboardClients() {
-		fmt.Fprintln(os.Stderr, "DogeGo setup: DOGEGO_TRUST_PRIVATE_CLIENTS  -  private/link-local clients treated as local (DogeBox)")
+		fmt.Fprintln(os.Stderr, "DogeGo setup: DOGEGO_TRUST_PRIVATE_CLIENTS is set. Private clients still need a dashboard PIN session after setup.")
 	}
 
 	okCh := make(chan config.File, 1)
+	quitCh := make(chan struct{}, 1)
 
 	mux := http.NewServeMux()
 	registerSetupPreflight(mux)
@@ -193,6 +194,22 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 			InstallerAutostart string `json:"installer_autostart,omitempty"`
 			InstallerLocale    string `json:"installer_locale,omitempty"`
 		}{seed, config.InstallerAutostart(), config.InstallerLocale()})
+	})
+	mux.HandleFunc("/api/setup/quit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if !isLoopback(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		select {
+		case quitCh <- struct{}{}:
+		default:
+		}
 	})
 	mux.HandleFunc("/api/setup", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -433,6 +450,9 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 	case <-ctx.Done():
 		shutdown()
 		return config.File{}, ctx.Err()
+	case <-quitCh:
+		shutdown()
+		return config.File{}, fmt.Errorf("setup cancelled")
 	case f := <-okCh:
 		shutdown()
 		return f, nil

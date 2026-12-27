@@ -122,7 +122,7 @@ func execSubmitPackage(pool *mempool.Pool, txIndex *store.TxIndex, blocks *store
 			} else {
 				adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
 				adm.SkipMinRelayFee = true
-				submitErr = acceptMempoolTxRPC(ent.raw, ent.tx, pool, paths, adm)
+				submitErr = consensus.CheckMempoolTxAdmission(ent.tx, adm)
 			}
 		}
 		if submitErr != nil {
@@ -143,6 +143,19 @@ func execSubmitPackage(pool *mempool.Pool, txIndex *store.TxIndex, blocks *store
 					}
 				}
 			}
+			if !allowUnverified {
+				adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
+				adm.SkipMinRelayFee = true
+				if err := acceptMempoolTxRPC(ent.raw, ent.tx, pool, paths, adm); err != nil {
+					row["error"] = consensus.MempoolRejectReason(err)
+					txResults[wtxid] = row
+					allOK = false
+					continue
+				}
+				inMempool = pool.ContainsTxID(rpcTxid)
+			}
+		}
+		if !inMempool {
 			fees, sizes := consensus.MempoolEvictionMaps(pool, view)
 			consensus.AddCandidateEvictionEntry(ent.tx, ent.raw, view, fees, sizes)
 			if err := pool.AddWithEviction(ent.raw, fees, sizes); err != nil {

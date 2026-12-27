@@ -17,11 +17,11 @@ The full read is `CODE_AUDIT.md` in the core module. That file is not copied int
 
 | Asset | Risk | Mitigation |
 |-------|------|------------|
-| RPC / web UI | Unauthorized control of node or wallet | Bind to loopback; **`rpc_cookie`** or strong `rpc_user`/`rpc_password`; DogeGo **auto-enables `rpc_cookie`** when `rpcallowip` or non-loopback RPC bind would expose JSON-RPC without credentials; optional `rpcwhitelist`, `rpclimit`, `rpcauthmaxfail` |
+| RPC / web UI | Unauthorized control of node or wallet | Bind to loopback; **`rpc_cookie`** or strong `rpc_user`/`rpc_password`; DogeGo **auto-enables `rpc_cookie`** when `rpcallowip` or non-loopback RPC bind would expose JSON-RPC without credentials. If the cookie file cannot be written, RPC does not start. Optional `rpcwhitelist`, `rpclimit`, `rpcauthmaxfail` |
 | P2P | Eclipse, DoS, invalid data | Header/body validation; misbehavior scoring; `setban` + persistent `banlist.json` |
 | Wallet (`wallet.json`) | Key theft | **scrypt + AES-GCM encryption** (`encryptwallet` / UI encrypt); **mainnet spend/export blocked until encrypted**; file mode **0600**; PQ carrier keys stored inside the encrypted secrets blob |
 | Wallet passphrase | Leaked passphrase used through the dashboard or RPC | Optional **TOTP 2FA** ([WALLET.md](WALLET.md#two-factor-authentication-totp)): code on unlock, again for each transaction above a set amount (one approval covers one transaction) and for `dumpprivkey` / `dumpwallet` / `backupwallet`; 5 wrong codes lock tries for 5 minutes; 10 hashed one-time recovery codes. It is an access check, not encryption: the secret is in `wallet_2fa.json` beside the wallet, and a backup download includes it when 2FA is on, so file + passphrase still decrypt offline |
-| Web UI remote reads | Balance/history leak over LAN | Wallet read APIs (`/api/wallet`, txs, utxos, addresses) are **loopback-only** by default; optional 6-digit PIN + WebAuthn for other dashboard reads when `webui_remote_auth` is on. **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** (DogeBox) treats RFC1918/link-local `RemoteAddr` as local for **all** loopback-gated UI routes  -  only enable behind Dogebox’s gateway with webui bound to the pup IP |
+| Web UI remote reads | Balance/history leak over LAN | Wallet read APIs (`/api/wallet`, txs, utxos, addresses) are **loopback-only** by default; optional 6-digit PIN + WebAuthn for other dashboard reads when `webui_remote_auth` is on. **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** (DogeBox) treats RFC1918/link-local `RemoteAddr` as local only after a dashboard PIN session. Set a PIN before enabling it. Keep webui bound to the pup IP |
 
 | Datadir | Tampering | OS file permissions; separate user account for the node process |
 
@@ -32,7 +32,8 @@ The full read is `CODE_AUDIT.md` in the core module. That file is not copied int
 - Message payloads are read in 256 KiB steps as bytes arrive, so a 24-byte header that claims 32 MiB does not reserve 32 MiB.
 - Inbound handshakes have a 60 second total deadline, a 64 KiB payload cap and a limit on ignored messages. At most 64 handshakes run at once (4 per IP), and eviction of an existing peer only happens after the newcomer completes the handshake.
 - A panic while handling one peer's data (inbound accept, relay session, or the primary outbound session) drops and bans that peer instead of stopping the node.
-- Identical `getheaders` answers from the same IP are suppressed for 30 seconds (keyed by host, not ephemeral port) so reconnect spam cannot burn CPU re-encoding 2000-header payloads. The suppress map has a hard cap (~1024 keys) and trims under that when full.
+- Identical `getheaders` answers from the same connection are suppressed for 30 seconds (keyed by host and port) so reconnect spam cannot burn CPU re-encoding 2000-header payloads. Two nodes behind one address are separate peers. The suppress map has a hard cap (~1024 keys) and trims under that when full.
+- P2P payloads are capped per command. Blocks and header batches may be up to 32 MiB. Other commands use a smaller cap.
 - `getdata` lookups, `inv` scans and BIP157 filter builds are capped per message. Compact blocks are only reconstructed when the parent is a recent header and the block is not already stored; the mempool is matched through a txid index instead of decoding every transaction.
 - `filteradd` elements are limited to 520 bytes (Core `MAX_SCRIPT_ELEMENT_SIZE`).
 
@@ -45,6 +46,7 @@ The full read is `CODE_AUDIT.md` in the core module. That file is not copied int
 - After `rpcauthmaxfail` wrong passwords from an IP, further attempts get HTTP 429 before the password is checked.
 - `backupwallet` refuses network (UNC) and device paths, non-file destinations, and an unencrypted mainnet wallet. When 2FA is on it needs a fresh code, and the copy includes the authenticator. The `.cookie` file is removed when the node stops. On Windows that file is limited to the current user.
 - Extension ids are validated (reverse-DNS, no path separators) before any install, enable, disable, uninstall or HTTP gateway call, and extension downloads only follow `https` redirects.
+- `GET` and `HEAD` on `/api/ext/` stay loopback-only, except the public point-of-sale customer page. Dashboard extension responses do not send `Access-Control-Allow-Origin: *`. The POS customer screen on its own port still allows that origin.
 
 ## Operator checklist
 
@@ -57,7 +59,7 @@ The full read is `CODE_AUDIT.md` in the core module. That file is not copied int
 - [ ] Back up encrypted `wallet.json` on encrypted media; store the passphrase separately.
 - [ ] Optional: turn on wallet 2FA (Settings → Wallet → Two-factor authentication) and store the recovery codes away from the PC.
 - [ ] Use `webui_tls_cert/key` or a TLS reverse proxy when the dashboard is not loopback-only; session cookies set **`Secure`** when TLS is enabled.
-- [ ] Optional local HTTPS: `webui_tls_local` / `rpc_tls_local` auto-generate certs under `datadir/tls/`; `local_tls_trust_ca` or `dogego tls trust-ca` installs the local CA into your OS user trust store (best-effort; Firefox may need manual import).
+- [ ] Optional local HTTPS: `webui_tls_local` / `rpc_tls_local` auto-generate certs under `datadir/tls/`; `local_tls_trust_ca` or `dogego tls trust-ca` installs the local CA into your OS user trust store (best-effort; Firefox may need manual import). Remove it with `dogego tls untrust-ca`.
 
 ## Local HTTPS (optional)
 
@@ -66,11 +68,11 @@ DogeGo defaults to **HTTPS on loopback** for new wizard installs (`webui_tls_loc
 1. Set `webui_tls_local=true` and/or `rpc_tls_local=true` in `dogecoinconf.json` (or Settings → Interface → Local HTTPS).
 2. Restart the node. PEM files are created under `{datadir}/tls/` (`local-ca.crt`, `webui.crt`, `rpc.crt`).
 3. Open the dashboard with `https://localhost:2013` (or your configured bind). Cleartext `http://` on that same port redirects to HTTPS (308).
-4. To avoid browser warnings, set `local_tls_trust_ca=true` or run `dogego tls trust-ca` (loopback-only API: POST `/api/tls/trust-ca` from Settings).
+4. To avoid browser warnings, set `local_tls_trust_ca=true` or run `dogego tls trust-ca` (loopback-only API: POST `/api/tls/trust-ca` from Settings). To remove that CA later, run `dogego tls untrust-ca`. The Windows uninstaller also runs that command.
 
 **DogeBox / plain HTTP:** `dogego node -notls` (or `DOGEGO_NO_TLS=1`). The setup wizard then serves `http://` and does not install a local CA.
 
-**DogeBox / private proxy clients:** Dogebox’s reverse proxy connects from a private container IP, so `isLoopback` would otherwise return 403 on wallet backup, send, config writes, etc. Set **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** (pup entrypoint does this). That expands “local” to RFC1918 + link-local **`RemoteAddr` only** (no `X-Forwarded-For`). Public IPs stay forbidden. Do **not** enable this on a host where untrusted LAN users can TCP to the web UI port directly.
+**DogeBox / private proxy clients:** Dogebox’s reverse proxy connects from a private container IP, so `isLoopback` would otherwise return 403 on wallet backup, send, config writes, etc. Set a dashboard PIN, then **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** (pup entrypoint does this). Private clients are treated as local only after that PIN session. The check uses RFC1918 + link-local **`RemoteAddr` only** (no `X-Forwarded-For`). Public IPs stay forbidden. Do **not** enable this on a host where untrusted LAN users can TCP to the web UI port directly.
 
 | OS | Trust install |
 |----|----------------|

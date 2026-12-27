@@ -15,8 +15,8 @@ func (p *Pool) PruneExpired() int {
 		return 0
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.expirySec <= 0 || len(p.addedAt) == 0 {
+		p.mu.Unlock()
 		return 0
 	}
 	cutoff := time.Now().Unix() - p.expirySec
@@ -27,10 +27,16 @@ func (p *Pool) PruneExpired() int {
 		}
 	}
 	n := 0
+	removed := make([]string, 0, len(expired))
 	for _, rpcID := range expired {
 		if p.removeByDisplayTxidLocked(rpcID) {
+			removed = append(removed, rpcID)
 			n++
 		}
+	}
+	p.mu.Unlock()
+	for _, rpcID := range removed {
+		p.notifyRemoved(rpcID)
 	}
 	return n
 }
@@ -41,19 +47,33 @@ func (p *Pool) removeByDisplayTxidLocked(displayTxid string) bool {
 		return false
 	}
 	delete(p.byTxid, displayTxid)
-	if _, present := p.raw[id]; !present {
+	p.unindexTxLocked(displayTxid)
+	raw, present := p.raw[id]
+	if !present {
 		return false
 	}
+	p.rawBytes -= len(raw)
 	p.clearFeeDeltaLocked(displayTxid)
 	delete(p.raw, id)
 	delete(p.addedAt, displayTxid)
 	if p.addedAtHeight != nil {
 		delete(p.addedAtHeight, displayTxid)
 	}
-	rm := p.onRemove
 	p.bumpChangeSeqLocked()
+	return true
+}
+
+// notifyRemoved runs the remove callback after the pool lock is released.
+// The callback records fee history and may read the journal; holding the pool
+// write lock across that work froze connect, RPC, and the dashboard.
+func (p *Pool) notifyRemoved(displayTxid string) {
+	if p == nil {
+		return
+	}
+	p.mu.RLock()
+	rm := p.onRemove
+	p.mu.RUnlock()
 	if rm != nil {
 		rm(displayTxid)
 	}
-	return true
 }

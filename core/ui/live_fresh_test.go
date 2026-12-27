@@ -22,6 +22,7 @@ func TestFreshenSummaryReplacesFrozenSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.MarkBootReady()
 	next := make([]byte, 80)
 	copy(next, gen)
 	binary.LittleEndian.PutUint32(next[68:72], nTime+60)
@@ -86,6 +87,7 @@ func TestFreshenSummarySaysHeaderTipIsStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.MarkBootReady()
 	utxo := store.NewUtxoCache()
 	utxo.SetTipHeightForTest(0)
 	sum := map[string]any{

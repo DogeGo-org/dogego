@@ -42,8 +42,9 @@ func CheckMempoolPackageLimits(tx *wire.Tx, pool MempoolPackagePool, sizes map[s
 			ancErr = nil
 		}
 	}
-	if ancErr == nil && ancN > maxAncestors {
-		return fmt.Errorf("too-long-mempool-chain: %d ancestors > %d", ancN, maxAncestors)
+	// Core CalculateMemPoolAncestors counts the transaction itself.
+	if ancErr == nil && ancN+1 > maxAncestors {
+		return fmt.Errorf("too-long-mempool-chain: %d ancestors + 1 > %d", ancN, maxAncestors)
 	}
 	descN, descErr := pool.MempoolDescendantCount(id)
 	if descErr == nil && descN > maxDescendants {
@@ -68,20 +69,21 @@ func CheckMempoolPackageSizeLimits(tx *wire.Tx, pool MempoolAncestorPackagePool,
 	}
 	maxAncBytes := maxAncestorKB * 1000
 	maxDescBytes := maxDescendantKB * 1000
-	fees := BuildMempoolFeesKoinuFromPool(pool, view)
-	sizes, _ := pool.BuildMempoolSizes()
-	if mp, ok := pool.(MempoolPackagePool); ok {
-		if err := mp.CheckAdmissionDescendantLimits(tx, sizes, 0, maxDescendantKB); err != nil {
-			return err
-		}
-	}
 	id := txidDisplayFromLE(tx.TxHash())
 	ancSize := len(tx.SerializeForHash())
 	descSize := ancSize
-	if a, d, err := pool.AncestorPackageSizes(id, fees, sizes); err == nil {
-		ancSize, descSize = a, d
-	} else if a, d, err := pool.AdmissionPackageSizes(tx, fees, sizes); err == nil {
-		ancSize, descSize = a, d
+	_, notPooled := pool.GetRawByTxID(id)
+	if notPooled == nil || mayHavePooledParent(pool, tx) {
+		// Only sizes matter here, so no fee map (it costs a coin lookup per pooled input).
+		sizes, _ := pool.BuildMempoolSizes()
+		if err := pool.CheckAdmissionDescendantLimits(tx, sizes, 0, maxDescendantKB); err != nil {
+			return err
+		}
+		if a, d, err := pool.AncestorPackageSizes(id, nil, sizes); err == nil {
+			ancSize, descSize = a, d
+		} else if a, d, err := pool.AdmissionPackageSizes(tx, nil, sizes); err == nil {
+			ancSize, descSize = a, d
+		}
 	}
 	if ancSize > maxAncBytes {
 		return fmt.Errorf("too-long-mempool-chain: ancestor package %d bytes > %d", ancSize, maxAncBytes)

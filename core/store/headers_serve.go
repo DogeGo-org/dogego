@@ -45,31 +45,21 @@ func FindLocatorForkHeight(j *HeaderJournal, locator [][32]byte) (int64, error) 
 			return tip, nil
 		}
 	}
-	// Walk the same exponential locator shape we advertise. A tip→genesis hash
-	// scan (even capped at 100k) SHA256d's the window on every inbound getheaders;
-	// live: Core peers at 6.3M miss our tip and each handshake froze ApplyHeaders
-	// behind 67MiB headers_aux.bin snapshots.
-	curH := tip
-	step := int64(1)
-	for n := 0; n < 101; n++ {
-		id, err := j.HashAt(curH)
+	// Look up the requester's locator hashes. Matching only the server's own
+	// exponential heights misses a client whose tip is not on that ladder
+	// (DogeGo-to-DogeGo sync stalled at height 2000).
+	best := int64(-1)
+	for _, id := range locator {
+		h, ok, err := j.HeightForHash(id)
 		if err != nil {
 			return 0, err
 		}
-		if _, ok := want[id]; ok {
-			return curH, nil
+		if ok && h > best {
+			best = h
 		}
-		if curH == 0 {
-			break
-		}
-		next := curH - step
-		if next < 0 {
-			next = 0
-		}
-		curH = next
-		if n >= 10 {
-			step *= 2
-		}
+	}
+	if best >= 0 {
+		return best, nil
 	}
 	return 0, nil
 }

@@ -104,6 +104,21 @@ func (g *Gate) pinEnabledLocked() bool {
 	return strings.TrimSpace(g.data.PINHash) != ""
 }
 
+// SessionOK reports whether this request has a valid PIN session.
+// When no PIN is configured, SessionOK is false so callers can refuse trust.
+func (g *Gate) SessionOK(r *http.Request) bool {
+	if g == nil || r == nil {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.pinEnabledLocked() {
+		return false
+	}
+	tok := sessionTokenFromRequest(r)
+	return tok != "" && g.sessionValidLocked(tok)
+}
+
 // Enabled reports whether a PIN is configured.
 func (g *Gate) Enabled() bool {
 	g.mu.Lock()

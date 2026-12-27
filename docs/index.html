@@ -49,7 +49,7 @@
     "operatingSystem": "Windows, macOS, Linux, FreeBSD, OpenBSD, NetBSD",
     "description": "An open-source Dogecoin full node in Go with a built-in web dashboard, GitHub auto-updates, wallet backup reminders, BlockStep explorer, and Core-compatible JSON-RPC.",
     "url": "https://dogego.org",
-    "softwareVersion": "0.1.3-beta",
+    "softwareVersion": "0.1.4-beta",
     "author": { "@type": "Organization", "name": "DogeGo" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
@@ -81,7 +81,7 @@
       <span class="topbar-brand">DogeGo</span>
     </a>
     <span class="badge badge-beta" data-i18n="beta">Beta</span>
-    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.3-beta (1.14.9)</span>
+    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.4-beta (1.14.9)</span>
     <span class="topbar-spacer"></span>
     <a href="#download" class="topbar-cta desktop-only">
       <span class="material-icons-round" aria-hidden="true">download</span>
@@ -203,7 +203,7 @@
                 <img src="assets/dogecoin.svg" alt="" width="24" height="24">
                 <span class="demo-topbar-brand">DogeGo</span>
                 <span class="badge badge-beta badge-sm" data-i18n="beta">Beta</span>
-                <span class="demo-topbar-ver">0.1.3-beta (1.14.9)</span>
+                <span class="demo-topbar-ver">0.1.4-beta (1.14.9)</span>
                 <span class="demo-badge demo-badge-full" data-i18n="demo.full">full</span>
                 <span class="demo-badge demo-badge-mainnet" data-i18n="demo.mainnet">mainnet</span>
                 <span class="demo-topbar-spacer"></span>
@@ -589,7 +589,7 @@
           </div>
           <p class="console-howto-note">
             <span class="material-icons-round" aria-hidden="true">info</span>
-            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.3-beta/</code> on the network. Not Shibetoshi, not Core.</span>
+            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.4-beta/</code> on the network. Not Shibetoshi, not Core.</span>
           </p>
         </div>
         <div class="demo-console-wrap">
@@ -601,7 +601,7 @@
               <span class="material-icons-round" aria-hidden="true">terminal</span>
               <span data-i18n="console.windowTitle">dogego node</span>
             </span>
-            <code class="demo-ua">/DogeGo:0.1.3-beta/</code>
+            <code class="demo-ua">/DogeGo:0.1.4-beta/</code>
             <span class="demo-console-live"><span class="demo-pulse"></span> <span data-i18n="console.running">Running</span></span>
           </div>
           <div class="demo-console-body" id="demo-console-log" aria-live="polite" data-i18n-aria="console.logAria"></div>
@@ -724,7 +724,7 @@
           <article class="feature-card" data-doc="guide/?path=docs%2FCORE_OPERATOR_RUNBOOK.md">
             <span class="material-icons-round feature-icon" aria-hidden="true">download_for_offline</span>
             <h3 data-i18n="features.items.ibd.title">Parallel block download</h3>
-            <p data-i18n="features.items.ibd.body">Faster, more stable multi-peer IBD: adaptive per-peer in-flight (16 to 256), hole-first getdata, auto UTXO dbcache, and Core-style IBD focus. Connect lag above 512 defers txindex/fee writes and wallet catch-up so UTXO connect stays ahead. Low disk space (1 GiB or less free) pauses body download with an Overview banner and optional tray notification; download resumes automatically once more than 1 GiB is free.</p>
+            <p data-i18n="features.items.ibd.body">Faster, more stable multi-peer IBD: adaptive per-peer in-flight (16 to 256), hole-first getdata, auto UTXO dbcache, and Core-style IBD focus. Connect lag above 512 defers txindex/fee writes and wallet catch-up so UTXO connect stays ahead. Low disk space (4 GiB or less free) pauses body download with an Overview banner and optional tray notification; download resumes automatically once more than 4 GiB is free. The node shuts down cleanly at 2 GiB.</p>
           </article>
           <article class="feature-card feature-highlight" data-doc="guide/?path=docs%2FEXTENSIONS.md">
             <span class="material-icons-round feature-icon" aria-hidden="true">extension</span>
@@ -906,7 +906,7 @@
           <article class="care-card" data-doc="guide/?path=docs%2FOPERATOR.md">
             <span class="material-icons-round care-icon" aria-hidden="true">storage</span>
             <h3 data-i18n="care.items.disk.title">Low disk space guard</h3>
-            <p data-i18n-html="care.items.disk.body">Monitors free space on the datadir volume (~every 30s). At <strong>1 GiB or less</strong>, the Overview banner and optional tray/desktop notification warn you, and full block body download <strong>pauses</strong> until more than 1 GiB is free again (auto-resumes after you free or enlarge the disk). Header sync can continue.</p>
+            <p data-i18n-html="care.items.disk.body">Monitors free space on the datadir volume (~every 30s). At <strong>4 GiB or less</strong>, the Overview banner and optional tray/desktop notification warn you, and full block body download <strong>pauses</strong> until more than 4 GiB is free again (auto-resumes after you free or enlarge the disk). Header sync can continue. At <strong>2 GiB or less</strong> the node shuts down cleanly.</p>
           </article>
           <article class="care-card" data-doc="guide/?path=docs%2FOPERATOR.md">
             <span class="material-icons-round care-icon" aria-hidden="true">shield</span>
@@ -1502,7 +1502,7 @@ go build -o dogego ./cmd/dogego
               <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.ibd">Headers-first body IBD, IBD optimize + auto dbcache, UTXO snapshot replay/quarantine, connect catch-up, stall recovery</span></li>
               <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.consensus">Scrypt PoW, AuxPoW CAuxPow check, Milestone A differentials, 1059/1059 legacy script corpus, mainnet field evidence</span></li>
               <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.store">Header segments, bundled+zstd raw blocks, UTXO cache crash quarantine/tmp purge, crash/corruption recovery suite</span></li>
-              <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.mempool">58-template offline corpus, BIP125 RBF (PaysForRBF descendant conflict fees), submitpackage CPFP package feerate, package DAG property tests, live testmempoolaccept, 24/24 stateful reboottestnet map (offline)</span></li>
+              <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.mempool">58-template offline corpus, BIP125 RBF (replacement judged on its own fee), submitpackage CPFP package feerate, package DAG property tests, live testmempoolaccept, 24/24 stateful reboottestnet map (offline)</span></li>
               <li><span class="material-icons-round">check_circle</span> <span data-i18n-html="roadmap.done.rpc">180+ JSON-RPC, OpenRPC, ZMQ, 17 live Features cert gates (mining GBT/aux + PQ), <code>dogego cert</code> offline / operator / pq / wallet-import / bip152-soak</span></li>
               <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.wallet">BIP44 HD wallet, fill-to-target keypoolrefill, Core wallet.dat pool replay, encrypt/unlock with optional TOTP 2FA, coin control, HWI signer_cmd + mocksigner e2e, OS autostart, Write a Check, Family Mode, accounting reports, and multisig</span></li>
               <li><span class="material-icons-round">check_circle</span> <span data-i18n="roadmap.done.mining">Built-in solo miner on any PC (CPU, optional Windows OpenCL GPU), no extra binary; reboot-testnet finds blocks; mainnet AuxPoW solo; getblocktemplate Digishield bits + BIP22</span></li>
@@ -1548,10 +1548,10 @@ go build -o dogego ./cmd/dogego
           <span class="material-icons-round" aria-hidden="true">hub</span>
           <div>
             <span class="footer-ua-label" data-i18n="footer.uaLabel">P2P user-agent</span>
-            <code>/DogeGo:0.1.3-beta/</code>
+            <code>/DogeGo:0.1.4-beta/</code>
           </div>
         </div>
-        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.3-beta(your-note)/</code></p>
+        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.4-beta(your-note)/</code></p>
       </div>
 
       <div class="footer-col">
@@ -1583,7 +1583,7 @@ go build -o dogego ./cmd/dogego
     </div>
 
     <div class="container footer-bottom">
-      <p data-i18n="footer.copyright">DogeGo v0.1.3-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
+      <p data-i18n="footer.copyright">DogeGo v0.1.4-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
       <p class="footer-disclaimer" data-i18n="footer.disclaimer">Mainnet rules follow Dogecoin Core (no protocol forks). DogeGo Core is separate code with native Go storage. Optional self-cert via the Docs tab (Features section) / dogego cert live-soak.</p>
     </div>
   </footer>
@@ -1598,7 +1598,7 @@ go build -o dogego ./cmd/dogego
     "tag": "v0.1.3-beta",
     "version": "0.1.3",
     "name": "DogeGo CORE 0.1.3-beta",
-    "body": "**Install**\n- Windows: `DogeGo-<version>-Setup-x64.exe` (Intel/AMD) or `DogeGo-<version>-Setup-arm64.exe` (Windows on ARM). Language picker, Start Menu, optional desktop shortcut, optional start at sign-in. Portable: `dogego-windows-amd64.exe` / `dogego-windows-arm64.exe`.\n- macOS: `DogeGo-<version>-mac-arm64.dmg` (Apple Silicon) or `-mac-amd64.dmg` (Intel). Drag DogeGo to Applications. Not notarized yet: first launch with right-click > Open.\n- Linux: `.deb` / `.rpm` / `.AppImage` for amd64 and arm64, plus raw `dogego-linux-amd64` / `dogego-linux-arm64`.\n- In-app updater uses the Setup on Windows Setup installs, otherwise the matching raw binary.\n- Verify downloads with `checksums.txt`; `manifest.json` lists every file with platform, arch and SHA256.\n\nOfficial binaries include **Raccoon-G-44** (vendored libdogecoin in-tree port) on Linux (amd64/arm64), Windows (amd64/arm64), and macOS (amd64/arm64).\n\nRelease builds **static-link** GMP/MPFR/zstd on all platforms so downloads run out of the box (no MSYS2 DLLs, no apt `libgmp`/`libmpfr`, no Homebrew dylibs).\n\nFalcon / Dilithium PQ also ship in all builds.\n\nReleases: https://github.com/dogego-org/dogego/releases\n\n\n**Full Changelog**: https://github.com/DogeGo-org/dogego/compare/v0.1.2-beta...v0.1.3-beta",
+    "body": "**Install**\n- Windows: `DogeGo-<version>-Setup-x64.exe` (Intel/AMD) or `DogeGo-<version>-Setup-arm64.exe` (Windows on ARM). Language picker, Start Menu, optional desktop shortcut, optional start at sign-in. Portable: `dogego-windows-amd64.exe` / `dogego-windows-arm64.exe`.\n- macOS: `DogeGo-<version>-mac-arm64.dmg` (Apple Silicon) or `-mac-amd64.dmg` (Intel). Drag DogeGo to Applications. Not notarized yet: on current macOS, first launch uses System Settings > Privacy & Security > Open Anyway.\n- Linux: `.deb` / `.rpm` / `.AppImage` for amd64 and arm64, plus raw `dogego-linux-amd64` / `dogego-linux-arm64`.\n- In-app updater uses the Setup on Windows Setup installs, otherwise the matching raw binary.\n- Verify downloads with `checksums.txt`; `manifest.json` lists every file with platform, arch and SHA256.\n\nOfficial binaries include **Raccoon-G-44** (vendored libdogecoin in-tree port) on Linux (amd64/arm64), Windows (amd64/arm64), and macOS (amd64/arm64).\n\nRelease builds **static-link** GMP/MPFR/zstd on all platforms so downloads run out of the box (no MSYS2 DLLs, no apt `libgmp`/`libmpfr`, no Homebrew dylibs).\n\nFalcon / Dilithium PQ also ship in all builds.\n\nReleases: https://github.com/dogego-org/dogego/releases\n\n\n**Full Changelog**: https://github.com/DogeGo-org/dogego/compare/v0.1.2-beta...v0.1.3-beta",
     "htmlUrl": "https://github.com/DogeGo-org/dogego/releases/tag/v0.1.3-beta",
     "owner": "DogeGo-org",
     "repo": "dogego",

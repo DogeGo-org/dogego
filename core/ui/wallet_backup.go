@@ -125,7 +125,8 @@ func registerWalletBackupRoutes(mux *http.ServeMux, cfg StartConfig, webGate *we
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		note := "The restored wallet is loaded, including family, checks, and multisig. Restart DogeGo, then rescan if balances look short."
+		note := "The restored wallet is loaded, including family, checks, and multisig. A full rescan from block 0 starts now so later addresses from an older backup are found."
+		_ = startWalletRescanAsync(cfg, 0)
 		if len(twofaJSON) > 0 {
 			note += " The authenticator from this backup is restored."
 		} else if twofaAside != "" {
@@ -256,11 +257,12 @@ func registerWalletBackupRoutes(mux *http.ServeMux, cfg StartConfig, webGate *we
 				writeWalletRotateErr(w, err)
 				return
 			}
+			_ = startWalletRescanAsync(cfg, 0)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"ok":           true,
 				"archive_path": archive,
 				"new_address":  cfg.ActiveWallet().DefaultAddress(),
-				"note":         "Old wallet archived. Delete the archive only after you confirm funds on the new address.",
+				"note":         "Old wallet archived. A full rescan from block 0 is running so the new addresses show their coins. Delete the archive only after you confirm funds on the new address.",
 			})
 		case "remove_archive":
 			path := strings.TrimSpace(body.ArchivePath)

@@ -84,7 +84,7 @@ Legend:
 | Mempool admission parity (standardness, fee gates, package limits) | partial | Policy results align with Core for shared policy set | `consensus/core_mempool_differential_harness_test.go` + `TestCoreMempoolVectorTemplatesCovered` (**58** templates); `TestCoreDifferentialCorpusGate`; RPC `testmempoolaccept` for all **58** in `rpc/testmempoolaccept_differential_integration_test.go` |
 | Ancestor/descendant accounting parity | partial | No package acceptance/eviction divergence in tested envelope | Diamond/fan-out + seeded DAG property tests (`mempool/package_dag_property_test.go`); live package-RBF soak still open |
 | Fee estimation quality and persistence | partial | Stable estimates within tolerance during workload replay | Historical replay harness + restart persistence checks |
-| RBF and replacement behavior | partial | Replacement acceptance/rejection matches expected rule set | Directed tests: insufficient/sufficient fee, not-replaceable, FullRBF, **too-many-descendants**, **PaysForRBF descendant conflict package** (child underpay reject + ancestor not charged); live package-RBF soak still open |
+| RBF and replacement behavior | partial | Replacement acceptance/rejection matches expected rule set | Directed tests: insufficient/sufficient fee, not-replaceable, FullRBF, **too-many-descendants**, own-fee replacement (unconfirmed parents are not counted); live package-RBF soak still open |
 
 ## 5) RPC/operator compatibility
 

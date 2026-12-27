@@ -222,14 +222,12 @@ func submitBumpFeeReplacement(
 	if err != nil || origFee < 0 {
 		return nil, -8, "bumpfee: cannot compute original fee"
 	}
-	if err := consensus.TryResolveMempoolRBFConflicts(newTx, pool, view, fullRBFFromPaths(paths)); err != nil {
+	adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
+	// Admission checks the replacement and removes the original only after those checks pass.
+	if err := consensus.AcceptMempoolTxAdmission(newTx, adm); err != nil {
 		if strings.Contains(err.Error(), "not BIP125") {
 			return nil, -8, "bumpfee: transaction is not BIP125 replaceable in mempool"
 		}
-		return nil, -8, "bumpfee: " + err.Error()
-	}
-	adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
-	if err := consensus.AcceptMempoolTxAdmission(newTx, adm); err != nil {
 		return nil, -26, "mandatory-script-verify-flag-failed (DogeGo): " + err.Error()
 	}
 	fees, sizes := consensus.MempoolEvictionMaps(pool, view)

@@ -211,6 +211,20 @@ func handleRelayP2PMessage(ctx context.Context, env RelayEnv, pm *PeerMgr, link 
 			return
 		}
 		pm.NoteAddrsFromPeer(link.addr, nets)
+	case "mempool":
+		if env.FullNode && env.Pool != nil {
+			fee := uint64(0)
+			if env.PeerFeeFilter != nil {
+				fee = env.PeerFeeFilter.For(link.addr)
+			}
+			var utxo consensus.UtxoOutpointSource
+			if env.BlockStore != nil {
+				utxo = env.BlockStore.Utxo
+			}
+			if err := ReplyMempoolRequest(mw, env.Pool, utxo, env.TxIndex, env.RawBlocks, fee, pm.PeerBloom(link.addr)); err != nil {
+				applog.Line("mempool", fmt.Sprintf("relay %s mempool reply: %v", link.addr, err))
+			}
+		}
 	case "feefilter":
 		fee, err := wire.DecodeFeeFilterPayload(pl)
 		if err == nil {
@@ -271,6 +285,9 @@ func handleRelayP2PMessage(ctx context.Context, env RelayEnv, pm *PeerMgr, link 
 			pm.NotePeerTx(link.addr)
 			pm.BroadcastTx(pl, link.addr, env.Pool, utxo, env.TxIndex, env.RawBlocks)
 			fanInDGR(env, "tx", pl)
+		} else if errors.Is(err, consensus.ErrOrphanTx) {
+			view := consensus.AdmissionPrevOutViewWithUtxo(env.Pool, utxo, env.TxIndex, env.RawBlocks)
+			RequestOrphanParents(mw, pl, env.Pool, env.Orphans, env.TxIndex, view)
 		} else if !errors.Is(err, ErrWitnessTxRejected) && !errors.Is(err, consensus.ErrOrphanTx) {
 			HandleInboundTxAdmissionFailure(pl, link.addr, mw, env.Misbehavior, err)
 		}

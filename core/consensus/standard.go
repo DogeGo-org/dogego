@@ -24,7 +24,6 @@ const (
 	MaxDatacarrierBytes           = 83
 	HardDustLimitKoinu            = 100_000 // DEFAULT_HARD_DUST_LIMIT = RECOMMENDED_MIN_TX_FEE/10 (0.001 DOGE)
 	RecommendedMinTxFee           = 1_000_000
-	MinStandardTxNonWitnessSize   = 82 // policy.h MIN_STANDARD_TX_NONWITNESS_SIZE
 )
 
 // StandardPolicy configures mempool standardness (Core node policy).
@@ -54,6 +53,7 @@ const (
 	ScriptMultisig
 	ScriptNullData
 	ScriptWitnessProgram
+	ScriptPubKey // <pubkey> OP_CHECKSIG (Core TX_PUBKEY)
 )
 
 // ClassifyScriptPubKey reports the standard template for scriptPubKey (witness disabled).
@@ -67,38 +67,49 @@ func ClassifyScriptPubKey(script []byte) ScriptTemplate {
 	if isP2SHScript(script) {
 		return ScriptScriptHash
 	}
-	if isNullDataScript(script) {
+	// Core TX_NULL_DATA: everything after OP_RETURN must be data pushes.
+	if isNullDataScript(script) && isPushOnly(script[1:]) {
 		return ScriptNullData
 	}
-	if nReq, _, err := ParseMultisigRedeemScript(script); err == nil {
-		nKeys := countMultisigKeys(script)
-		if nKeys >= 1 && nKeys <= 3 && nReq >= 1 && nReq <= nKeys {
-			return ScriptMultisig
-		}
+	if isPubKeyScript(script) {
+		return ScriptPubKey
+	}
+	if n := solveMultisig(script); n >= 1 && n <= 3 {
+		return ScriptMultisig
 	}
 	return ScriptNonStandard
 }
 
-func countMultisigKeys(script []byte) int {
-	if len(script) < 3 || script[len(script)-1] != 0xae {
+// isPubKeyScript matches Core's TX_PUBKEY template: one 33 to 65 byte push and OP_CHECKSIG.
+// Core does not check that the bytes are a point on the curve.
+func isPubKeyScript(script []byte) bool {
+	if len(script) < 35 || script[len(script)-1] != 0xac {
+		return false
+	}
+	pk, next, err := ReadScriptPush(script, 0)
+	return err == nil && len(pk) >= 33 && len(pk) <= 65 && next == len(script)-1
+}
+
+// solveMultisig returns the key count of a bare multisig script as Core's Solver matches it
+// (keys are only length-checked), or 0 when the script is something else.
+func solveMultisig(script []byte) int {
+	if len(script) < 3 || script[len(script)-1] != 0xae || script[0] < 0x51 || script[0] > 0x60 {
 		return 0
 	}
-	i := 1
-	n := 0
+	i, n := 1, 0
 	for i < len(script)-2 {
-		if i >= len(script) {
-			break
-		}
-		ln := int(script[i])
-		i++
-		if ln != 33 && ln != 65 {
-			break
-		}
-		if i+ln > len(script) {
-			break
+		pk, next, err := ReadScriptPush(script, i)
+		if err != nil || len(pk) < 33 || len(pk) > 65 {
+			return 0
 		}
 		n++
-		i += ln
+		i = next
+	}
+	if i != len(script)-2 || script[i] < 0x51 || script[i] > 0x60 {
+		return 0
+	}
+	if m := int(script[0] - 0x50); int(script[i]-0x50) != n || m > n {
+		return 0
 	}
 	return n
 }
@@ -114,7 +125,7 @@ func IsStandardScript(script []byte, pol StandardPolicy) bool {
 		return false
 	}
 	switch typ {
-	case ScriptPubKeyHash, ScriptScriptHash, ScriptMultisig:
+	case ScriptPubKey, ScriptPubKeyHash, ScriptScriptHash, ScriptMultisig:
 		return true
 	case ScriptNullData:
 		if !pol.AcceptDataCarrier {
@@ -173,13 +184,6 @@ func IsStandardTx(tx *wire.Tx, pol StandardPolicy, dustRelayPerKB uint64) error 
 	if wt >= MaxStandardTxWeight {
 		return fmt.Errorf("%w: tx-size", ErrNonStandardTx)
 	}
-	raw, err := tx.Serialize()
-	if err != nil {
-		return err
-	}
-	if len(raw) < MinStandardTxNonWitnessSize {
-		return fmt.Errorf("%w: tx-size-small", ErrNonStandardTx)
-	}
 	for i := range tx.Vin {
 		if len(tx.Vin[i].Script) > MaxStandardScriptSig {
 			return fmt.Errorf("%w: scriptsig-size", ErrNonStandardTx)
@@ -195,9 +199,6 @@ func IsStandardTx(tx *wire.Tx, pol StandardPolicy, dustRelayPerKB uint64) error 
 		}
 		typ := ClassifyScriptPubKey(out.PkScript)
 		if typ == ScriptNullData {
-			if out.Value != 0 {
-				return fmt.Errorf("%w: non-zero-op-return", ErrNonStandardTx)
-			}
 			dataOuts++
 		} else if typ == ScriptMultisig && !pol.AllowBareMultisig {
 			return fmt.Errorf("%w: bare-multisig", ErrNonStandardTx)
@@ -211,7 +212,9 @@ func IsStandardTx(tx *wire.Tx, pol StandardPolicy, dustRelayPerKB uint64) error 
 	return nil
 }
 
-// AreInputsStandard rejects expensive P2SH redeem scripts (Core AreInputsStandard).
+// AreInputsStandard rejects inputs whose script type is unknown and expensive P2SH redeem
+// scripts (Core AreInputsStandard). Output policy such as -datacarrier or the 3-key bare
+// multisig limit does not apply to coins that already exist.
 func AreInputsStandard(tx *wire.Tx, view PrevOutView) error {
 	if tx == nil || IsCoinbaseTx(tx) {
 		return nil
@@ -219,16 +222,16 @@ func AreInputsStandard(tx *wire.Tx, view PrevOutView) error {
 	if view == nil {
 		return nil
 	}
-	pol := DefaultStandardPolicy()
 	for i := range tx.Vin {
 		prev, ok := view.Lookup(tx.Vin[i].PrevHash, tx.Vin[i].PrevIdx)
 		if !ok {
 			continue
 		}
-		if !IsStandardScript(prev.PkScript, pol) {
+		typ := ClassifyScriptPubKey(prev.PkScript)
+		if typ == ScriptWitnessProgram || (typ == ScriptNonStandard && solveMultisig(prev.PkScript) == 0) {
 			return fmt.Errorf("%w: non-standard-input", ErrNonStandardTx)
 		}
-		if ClassifyScriptPubKey(prev.PkScript) != ScriptScriptHash {
+		if typ != ScriptScriptHash {
 			continue
 		}
 		redeem, err := lastScriptPush(tx.Vin[i].Script)

@@ -7,10 +7,10 @@ package consensus
 
 import "dogego/wire"
 
-// InnerSigningScriptFromP2SHRedeem returns the scriptCode used to sign a P2SH redeem (P2PKH inner for timelock PKH).
+// InnerSigningScriptFromP2SHRedeem returns the inner script that names the signing key.
+// Sighash uses the full redeem script; see SigningScriptAndRedeem.
 func InnerSigningScriptFromP2SHRedeem(redeem []byte) ([]byte, bool) {
-	code, err := signingScriptCodeFromRedeemSimple(redeem)
-	return code, err == nil
+	return SigningKeyScriptFromP2SHRedeem(redeem)
 }
 
 // CLTVLockTimeFromRedeem returns the absolute locktime for a P2SH redeem using OP_CHECKLOCKTIMEVERIFY.

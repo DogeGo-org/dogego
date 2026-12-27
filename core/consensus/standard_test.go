@@ -55,15 +55,15 @@ func TestIsStandardTxRejectsMultiOpReturn(t *testing.T) {
 	}
 }
 
-func TestIsStandardTxRejectsNonZeroOpReturn(t *testing.T) {
+// Core 1.14.9 has no rule about the value of a data output.
+func TestIsStandardTxAllowsNonZeroOpReturn(t *testing.T) {
 	null := []byte{0x6a, 0x04, 0xde, 0xad, 0xbe, 0xef}
 	tx := &wire.Tx{
 		Version: 1,
 		Vin:     []wire.TxIn{{PrevHash: [32]byte{1}, PrevIdx: 0, Sequence: 0xffffffff}},
 		Vout:    []wire.TxOut{{Value: 1, PkScript: null}},
 	}
-	err := IsStandardTx(tx, DefaultStandardPolicy(), 0)
-	if !errors.Is(err, ErrNonStandardTx) {
-		t.Fatalf("got %v", err)
+	if err := IsStandardTx(tx, DefaultStandardPolicy(), 0); err != nil {
+		t.Fatal(err)
 	}
 }

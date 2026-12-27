@@ -39,13 +39,25 @@ func presentPlatform(cfg Config) bool {
 	return true
 }
 
+func removePlatform() error {
+	for _, name := range []string{ruleInPort, ruleOutProg} {
+		_ = childproc.HideWindow(exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+name)).Run()
+	}
+	return nil
+}
+
 func ruleExists(name string) bool {
 	out, err := childproc.HideWindow(exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name="+name)).CombinedOutput()
 	if err != nil {
 		return false
 	}
-	s := string(out)
-	return strings.Contains(s, "Rule Name:") && !strings.Contains(s, "No rules match")
+	s := strings.ToLower(string(out))
+	if strings.Contains(s, "no rules match") {
+		return false
+	}
+	// netsh prints a rule block on success. Localized Windows does not use the
+	// English label "Rule Name:", so a zero exit plus the rule name is enough.
+	return strings.Contains(s, strings.ToLower(name))
 }
 
 func ensurePlatform(cfg Config) Result {

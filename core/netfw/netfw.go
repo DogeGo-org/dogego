@@ -125,6 +125,11 @@ func Ensure(cfg Config) Result {
 	return res
 }
 
+// Remove deletes the DogeGo firewall rules created by Ensure.
+func Remove() error {
+	return removePlatform()
+}
+
 // Present reports whether expected rules already exist.
 func Present(cfg Config) bool {
 	if cfg.Port <= 0 {

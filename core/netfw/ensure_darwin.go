@@ -17,6 +17,8 @@ const socketFilterFW = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
 func platformName() string { return "darwin" }
 
+func removePlatform() error { return nil }
+
 func presentPlatform(cfg Config) bool {
 	if cfg.ExePath == "" {
 		return false

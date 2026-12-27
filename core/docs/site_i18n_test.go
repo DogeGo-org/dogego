@@ -50,7 +50,7 @@ func TestMarketingSiteProtocolLockCopy(t *testing.T) {
 		"en":    {"no protocol fork", "mainnet consensus follows"},
 		"de":    {"keine protokoll-forks", "mainnet-konsens folgt"},
 		"fr":    {"pas de forks de protocole", "consensus mainnet suit"},
-		"pt-PT": {"sem forks de protocolo", "consenso mainnet segue"},
+		"pt-PT": {"sem forks de protocolo", "consenso da mainnet segue"},
 		"ja":    {"プロトコルフォークなし", "メインネットのコンセンサス"},
 		"zh":    {"无协议分叉", "主网共识遵循"},
 	}

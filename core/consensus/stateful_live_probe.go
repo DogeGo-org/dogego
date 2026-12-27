@@ -244,11 +244,7 @@ func walletProbeP2SHCLTV(priv *secp256k1.PrivateKey, pubC []byte, fund WalletFun
 		}},
 		Vout: []wire.TxOut{{Value: outVal - 500_000, PkScript: standardP2PKHScript(h160[:])}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckLockTimeVerify)
-	if err != nil {
-		return StatefulLiveProbe{}, err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return StatefulLiveProbe{}, err
 	}
@@ -290,11 +286,7 @@ func walletProbeP2SHCSV(priv *secp256k1.PrivateKey, pubC []byte, fund WalletFund
 		}},
 		Vout: []wire.TxOut{{Value: outVal - 500_000, PkScript: standardP2PKHScript(h160[:])}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckSequenceVerify)
-	if err != nil {
-		return StatefulLiveProbe{}, err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return StatefulLiveProbe{}, err
 	}
@@ -318,8 +310,9 @@ func walletProbeP2SHCSV(priv *secp256k1.PrivateKey, pubC []byte, fund WalletFund
 }
 
 func walletProbeP2PKNonStandard(priv *secp256k1.PrivateKey, pubC []byte, fund WalletFundingUTXO) (StatefulLiveProbe, error) {
+	// The trailing OP_NOP makes this non-standard. Plain pay-to-pubkey is standard in Core.
 	pkScript := append([]byte{0x21}, pubC...)
-	pkScript = append(pkScript, 0xac)
+	pkScript = append(pkScript, 0xac, 0x61)
 	h160 := hash160(pubC)
 	outVal := fund.Value - 500_000
 	anchor, err := signWalletP2PKHSpend(fund, priv, pubC, pkScript, outVal)

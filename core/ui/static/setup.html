@@ -32,6 +32,7 @@
       <div class="lang-picker-menu" id="lang-picker-menu" role="listbox" hidden></div>
     </div>
     <span class="topbar-ver">First run</span>
+    <button type="button" class="btn btn-ghost btn-sm" id="setup-quit-btn" data-i18n="wizard.quit">Quit DogeGo</button>
   </header>
 
   <div id="setup-lang-gate" class="setup-notice-gate setup-lang-gate" role="dialog" aria-modal="true" aria-labelledby="setup-lang-title" aria-describedby="setup-lang-lead" hidden>
@@ -2330,6 +2331,12 @@
       $("f").addEventListener("submit", (e) => e.preventDefault());
       $("f").addEventListener("change", () => { if (step === TOTAL - 1) renderReview(); });
       $("setup-start-btn") && $("setup-start-btn").addEventListener("click", submitSetup);
+      $("setup-quit-btn") && $("setup-quit-btn").addEventListener("click", async () => {
+        try {
+          await fetch("/api/setup/quit", { method: "POST" });
+        } catch (_) { /* the process is stopping */ }
+        document.body.innerHTML = "<p style=\"padding:2rem\">DogeGo setup stopped.</p>";
+      });
       $("setup-wallet-backup-download") && $("setup-wallet-backup-download").addEventListener("click", downloadSetupWalletBackup);
       $("setup-wallet-backup-ack") && $("setup-wallet-backup-ack").addEventListener("change", updateWalletBackupUI);
       $("setup_wallet_encrypt") && $("setup_wallet_encrypt").addEventListener("change", updateWalletEncryptUI);

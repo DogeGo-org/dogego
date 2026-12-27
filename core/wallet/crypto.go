@@ -34,6 +34,7 @@ type walletSecrets struct {
 	PqKeys               map[string]pqKeyPairJSON `json:"pq_keys,omitempty"`
 	PqCommitmentsEnabled bool                     `json:"pq_commitments_enabled,omitempty"`
 	PqCarrierEnabled     bool                     `json:"pq_carrier_enabled,omitempty"`
+	RotatePendingSeedHex string                   `json:"rotate_pending_seed_hex,omitempty"`
 }
 
 func deriveKey(passphrase string, salt []byte) ([]byte, error) {

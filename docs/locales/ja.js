@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> または <code>./dogego node -network mainnet</code>",
     "step3Title": "ダッシュボードを開く",
     "step3Body": "ブラウザで <code>localhost:2013</code>。初回起動でセットアップウィザード。",
-    "note": "P2P user-agent はネットワーク上で <code>/DogeGo:0.1.3-beta/</code> を告知します。Shibetoshi でも Dogecoin Core でもありません。",
+    "note": "P2P user-agent はネットワーク上で <code>/DogeGo:0.1.4-beta/</code> を告知します。Shibetoshi でも Dogecoin Core でもありません。",
     "windowTitle": "dogego node",
     "running": "実行中",
     "logAria": "ノード起動ログ",
     "lines": [
-      "DogeGo 0.1.3-beta (1.14.9) · より高速な Dogecoin フルノード",
+      "DogeGo 0.1.4-beta (1.14.9) · より高速な Dogecoin フルノード",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  初回はセットアップウィザード",
       "JSON-RPC  http://127.0.0.1:22555/  (有効時 cookie 認証)",
@@ -533,7 +533,7 @@
       },
       "disk": {
         "title": "ディスク容量ガード",
-        "body": "datadir ボリュームの空き容量を監視します（約 30 秒ごと）。<strong>1 GiB 以下</strong>になると Overview のバナーと任意のトレイ/デスクトップ通知で警告し、完全なブロックボディのダウンロードを<strong>一時停止</strong>します。1 GiB を超える空きが戻ると自動再開します（ヘッダー同期は継続可能）。"
+        "body": "datadir ボリュームの空き容量を監視します（約 30 秒ごと）。<strong>4 GiB 以下</strong>になると Overview のバナーと任意のトレイ/デスクトップ通知で警告し、完全なブロックボディのダウンロードを<strong>一時停止</strong>します。4 GiB を超える空きが戻ると自動再開します（ヘッダー同期は継続可能）。<strong>2 GiB 以下</strong>になるとノードは正常に終了します。"
       },
       "firewall": {
         "title": "ファイアウォールと preflight",
@@ -921,7 +921,7 @@
   "footer": {
     "tagline": "より高速な Dogecoin フルノード、Go で書かれブラウザから運用。",
     "uaLabel": "P2P user-agent",
-    "uaNote": "ネットワーク上では DogeGo として告知します。Shibetoshi でも Dogecoin Core でもありません。任意コメント：<code>/DogeGo:0.1.3-beta(your-note)/</code>",
+    "uaNote": "ネットワーク上では DogeGo として告知します。Shibetoshi でも Dogecoin Core でもありません。任意コメント：<code>/DogeGo:0.1.4-beta(your-note)/</code>",
     "productHeading": "製品",
     "productFullnode": "フルノード",
     "productRoadmap": "Roadmap",
@@ -936,7 +936,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "ポートとネットワーク",
-    "copyright": "DogeGo v0.1.3-beta · Dogecoin Node · dogego.org",
+    "copyright": "DogeGo v0.1.4-beta · Dogecoin Node · dogego.org",
     "disclaimer": "メインネットの規則は Dogecoin Core に従います（プロトコルフォークなし）。DogeGo Core はネイティブな Go ストレージを使います。任意の自己認証は Docs タブ（機能）/ dogego cert live-soak。",
     "devDocs": "ドキュメント",
     "devCredits": "クレジット"

@@ -50,11 +50,12 @@ func getHeadersPeerKey(peer string) string {
 	if peer == "" {
 		return ""
 	}
-	host, _, err := net.SplitHostPort(peer)
-	if err != nil || host == "" {
+	// Keep the port. Two nodes behind one address are different peers, and
+	// collapsing them made the second node's first getheaders wait 30 seconds.
+	if _, _, err := net.SplitHostPort(peer); err != nil {
 		return peer
 	}
-	return host
+	return peer
 }
 
 // getHeadersRepeat reports whether peer already got this exact answer (same fork,

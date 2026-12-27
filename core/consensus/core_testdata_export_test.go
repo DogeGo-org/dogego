@@ -245,13 +245,13 @@ func catalogCoreMempoolVectors() []MempoolDifferentialVector {
 		"coinbase", "duplicate_vin", "missing_prevout", "min_relay_fee", "p2pkh_roundtrip",
 		"p2sh_nested_p2pkh", "p2sh_multisig", "bare_multisig", "p2sh_cltv_p2pk", "p2sh_csv_p2pk",
 		"p2pk_non_standard_input", "dust_output_reject", "witness_reject", "bare_multisig_output_disabled",
-		"op_return_nonzero_reject", "package_ancestor_limit", "package_descendant_limit",
+		"op_return_nonzero_accept", "package_ancestor_limit", "package_descendant_limit",
 		"package_ancestor_size", "package_descendant_size", "mempool_double_spend",
 		"rbf_insufficient_fee", "rbf_sufficient_fee", "rbf_not_replaceable", "rbf_fullrbf",
 		"coinbase_immature", "vout_empty", "vout_negative", "vin_empty", "vout_toolarge",
 		"prevout_null", "vout_empty_scriptpubkey", "txouttotal_toolarge", "tx_oversize",
-		"unspendable_output", "op_return_zero", "pq_commitment_op_return", "pq_commitment_nonzero_reject", "pq_carrier_p2sh_accept", "absurd_fee", "multi_op_return",
-		"tx_version_nonstandard", "scriptsig_not_pushonly", "non_final", "tx_size_small_reject",
+		"unspendable_output", "op_return_zero", "pq_commitment_op_return", "pq_commitment_nonzero_accept", "pq_carrier_p2sh_accept", "absurd_fee", "multi_op_return",
+		"tx_version_nonstandard", "scriptsig_not_pushonly", "non_final", "tx_size_small_accept",
 		"scriptsig_size_reject", "discourage_nop_reject", "op_return_oversize_reject",
 		"p2sh_sigops_reject", "non_standard_output_reject", "datacarrier_disabled_reject",
 		"p2sh_redeem_missing_reject", "discourage_nop1_reject", "rbf_too_many_descendants",
@@ -336,28 +336,13 @@ func evalPackageMempoolTemplate(tmpl string) error {
 		}
 		return CheckMempoolPackageLimits(child, pool, sizes, 25, 25, 101)
 	case "package_descendant_limit":
-		pool := mempool.New(100)
-		var prevHash [32]byte
-		prevHash[0] = 0xaa
-		for i := 0; i < 25; i++ {
-			tx := &wire.Tx{
-				Version: 1,
-				Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-				Vout:    []wire.TxOut{{Value: 50_000_000, PkScript: p2pkhScript()}},
-			}
-			if err := pool.Add(tx.SerializeForHash()); err != nil {
-				return err
-			}
-			prevHash = tx.TxHash()
+		pool, extra, err := descendantLimitPool()
+		if err != nil {
+			return err
 		}
 		sizes, err := pool.BuildMempoolSizes()
 		if err != nil {
 			return err
-		}
-		extra := &wire.Tx{
-			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-			Vout:    []wire.TxOut{{Value: fixtureChildOutValue(), PkScript: p2pkhScript()}},
 		}
 		return CheckMempoolPackageLimits(extra, pool, sizes, 25, 25, 101)
 	case "package_ancestor_size":
@@ -777,7 +762,7 @@ func catalogCoreBlockVectors() ([]coreBlockVector, error) {
 		{"bad_vout_empty", "bad_vout_empty", "empty", false},
 		{"bad_prevout_null", "bad_prevout_null", "prevout", false},
 		{"bad_cb_length", "bad_cb_length", "bad-cb-length", false},
-		{"bad_vout_empty_scriptpubkey", "bad_vout_empty_scriptpubkey", "scriptpubkey", false},
+		{"bad_vout_empty_scriptpubkey", "bad_vout_empty_scriptpubkey", "", true},
 		{"bad_vin_empty", "bad_vin_empty", "vin", false},
 		{"bad_vout_toolarge", "bad_vout_toolarge", "toolarge", false},
 		{"bad_txouttotal_toolarge", "bad_txouttotal_toolarge", "toolarge", false},

@@ -82,18 +82,10 @@ func VerifyScriptAtHeight(tx *wire.Tx, view PrevOutView, spendHeight int64, net 
 }
 
 func verifyInput(tx *wire.Tx, idx int, pkScript []byte, flags ScriptVerifyFlags) error {
-	switch {
-	case isP2PKHScript(pkScript):
-		return verifyInputP2PKH(tx, idx, pkScript, flags)
-	case isP2PKScript(pkScript):
-		return verifyInputP2PK(tx, idx, pkScript, flags)
-	case isP2SHScript(pkScript):
-		return verifyInputP2SH(tx, idx, pkScript, flags)
-	case IsMultisigRedeemScript(pkScript):
-		return verifyInputBareMultisig(tx, idx, pkScript, flags)
-	default:
-		return verifyInputEval(tx, idx, pkScript, flags)
-	}
+	// Block and mempool consensus follow Core VerifyScript: every input runs
+	// through EvalScript. Template checkers stay available for wallet signing
+	// helpers, but they must not decide whether a spend is valid.
+	return verifyInputEval(tx, idx, pkScript, flags)
 }
 
 func verifyInputP2PKH(tx *wire.Tx, idx int, pkScript []byte, flags ScriptVerifyFlags) error {

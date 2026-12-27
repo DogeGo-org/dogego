@@ -12,11 +12,11 @@ import (
 
 func TestShouldDeferMarginalReorg(t *testing.T) {
 	cur := big.NewInt(1000)
-	inc := big.NewInt(1030) // +3% - below 5% threshold
-	if !shouldDeferMarginalReorg(inc, cur, false) {
-		t.Fatal("expected defer for marginal advantage")
+	inc := big.NewInt(1030) // Core switches on any greater work
+	if shouldDeferMarginalReorg(inc, cur, false) {
+		t.Fatal("greater chain work must not be deferred")
 	}
-	inc2 := big.NewInt(1100) // +10%
+	inc2 := big.NewInt(1100)
 	if shouldDeferMarginalReorg(inc2, cur, false) {
 		t.Fatal("should accept clear advantage")
 	}

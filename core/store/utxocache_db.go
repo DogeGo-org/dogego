@@ -621,10 +621,15 @@ func (u *UtxoCache) Flush() error {
 }
 
 // Close flushes and releases the Pebble handle. The cache is unusable afterwards.
-func (u *UtxoCache) Close() error {
+func (u *UtxoCache) Close() (err error) {
 	if u == nil {
 		return nil
 	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("chainstate close: %v", rec)
+		}
+	}()
 	u.lock()
 	defer u.unlock()
 	if u.db == nil {

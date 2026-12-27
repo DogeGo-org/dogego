@@ -116,6 +116,7 @@ var tagRules = []tagRule{
 	{"Hash-to-Coins", []string{"hash-to-coins", "hashtocoins"}},
 	{"2Miners", []string{"2miners"}},
 	{"Braiins", []string{"/braiins/", "braiins", "/slush/"}},
+	{"LongPool", []string{"9goodluckyboom", "longpool"}},
 }
 
 // payoutAddrs maps a known Dogecoin coinbase payout address to a pool. Addresses
@@ -146,6 +147,8 @@ var payoutAddrs = map[string]string{
 	"DEFnXEd7mkqi6Pn81ytshqupbX2JF9xiqx": "Hash700",
 	// LSoftware DMCC
 	"DA8T57DUuUjrMTQUG6Ax9BuKNxeo6HXkbk": "LSoftware DMCC",
+	// LongPool
+	"DAzPR5eUwghPZPo6Ut8LSdgXsYiPvcjksn": "LongPool",
 }
 
 // KnownPools returns the pool names this package can attribute (sorted order not guaranteed).

@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> or <code>./dogego node -network mainnet</code>",
     "step3Title": "Open the dashboard",
     "step3Body": "Browser at <code>localhost:2013</code>. First run opens the setup wizard.",
-    "note": "P2P user-agent announces <code>/DogeGo:0.1.3-beta/</code> on the network. Not Shibetoshi, and not Dogecoin Core.",
+    "note": "P2P user-agent announces <code>/DogeGo:0.1.4-beta/</code> on the network. Not Shibetoshi, and not Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "Running",
     "logAria": "Node startup log",
     "lines": [
-      "DogeGo 0.1.3-beta (1.14.9) · Much Faster Full Dogecoin Node",
+      "DogeGo 0.1.4-beta (1.14.9) · Much Faster Full Dogecoin Node",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  setup wizard on first run",
       "JSON-RPC  http://127.0.0.1:22555/  (cookie auth when enabled)",
@@ -376,11 +376,11 @@
       },
       "mempoolPolicy": {
         "title": "Mempool relay policy",
-        "body": "Wizard and Settings expose Core-shaped flags: <code>maxmempool</code>, <code>minrelaytxfee</code>, <code>incrementalrelayfee</code>, <code>harddustlimit</code>, <code>dustlimit</code>, <code>discardthreshold</code>, package limits, Full RBF, datacarrier, and bare multisig - plus a 58-template offline admission corpus, PaysForRBF descendant fees, and submitpackage CPFP."
+        "body": "Wizard and Settings expose Core-shaped flags: <code>maxmempool</code>, <code>minrelaytxfee</code>, <code>incrementalrelayfee</code>, <code>harddustlimit</code>, <code>dustlimit</code>, <code>discardthreshold</code>, package limits, Full RBF, datacarrier, and bare multisig - plus a 58-template offline admission corpus, BIP125 replacement on the replacement's own fee, and submitpackage CPFP."
       },
       "ibd": {
         "title": "Parallel block download",
-        "body": "Faster, more stable multi-peer IBD: adaptive per-peer in-flight (16 to 256), hole-first getdata, auto UTXO dbcache, and Core-style IBD focus. Connect lag above 512 defers txindex/fee writes and wallet catch-up so UTXO connect stays ahead. Low disk space (1 GiB or less free) pauses body download with an Overview banner and optional tray notification; download resumes automatically once more than 1 GiB is free."
+        "body": "Faster, more stable multi-peer IBD: adaptive per-peer in-flight (16 to 256), hole-first getdata, auto UTXO dbcache, and Core-style IBD focus. Connect lag above 512 defers txindex/fee writes and wallet catch-up so UTXO connect stays ahead. Low disk space (4 GiB or less free) pauses body download with an Overview banner and optional tray notification; download resumes automatically once more than 4 GiB is free. The node shuts down cleanly at 2 GiB."
       },
       "tray": {
         "title": "System tray & notifications",
@@ -444,7 +444,7 @@
       },
       "consensus": {
         "title": "Validation & mempool",
-        "body": "Block/header checks, AuxPoW CAuxPow parity, in-memory UTXO cache with snapshot replay, 58-template mempool admission corpus, BIP125 RBF (PaysForRBF), submitpackage CPFP, feefilter, savemempool/loadmempool."
+        "body": "Block/header checks, AuxPoW CAuxPow parity, in-memory UTXO cache with snapshot replay, 58-template mempool admission corpus, BIP125 RBF, submitpackage CPFP, feefilter, savemempool/loadmempool."
       },
       "p2p": {
         "title": "P2P networking",
@@ -477,7 +477,7 @@
       "ibd": "Headers-first body IBD, adaptive peer budgets, IBD optimize + auto dbcache, low-disk pause, UTXO snapshot replay/quarantine, connect catch-up with lag deferrals for txindex/wallet, stall recovery",
       "consensus": "Scrypt PoW, AuxPoW CAuxPow check, Milestone A differentials, 1059/1059 legacy script corpus, mainnet field evidence",
       "store": "Header segments, bundled+zstd raw blocks, UTXO cache crash quarantine/tmp purge, crash/corruption recovery suite",
-      "mempool": "58-template offline corpus, BIP125 RBF (PaysForRBF descendant conflict fees), submitpackage CPFP package feerate, package DAG property tests, live testmempoolaccept, 24/24 stateful reboottestnet map (offline)",
+      "mempool": "58-template offline corpus, BIP125 RBF (replacement judged on its own fee), submitpackage CPFP package feerate, package DAG property tests, live testmempoolaccept, 24/24 stateful reboottestnet map (offline)",
       "rpc": "180+ JSON-RPC, OpenRPC, ZMQ, 17 live operator cert gates (mining GBT/aux + PQ), <code>dogego cert</code> offline / operator / pq / wallet-import / bip152-soak",
       "wallet": "BIP44 HD wallet, fill-to-target keypoolrefill, Core wallet.dat pool replay, encrypt/unlock with optional TOTP 2FA, coin control, background wallet.db catch-up (yields on connect lag), HWI signer_cmd + mocksigner e2e, OS autostart, Write a Check, Family Mode, accounting reports, and multisig",
       "mining": "Built-in solo miner on any PC (CPU, optional Windows OpenCL GPU), no extra binary; reboot-testnet finds blocks; mainnet AuxPoW solo; <code>getblocktemplate</code> Digishield bits + BIP22; <code>GET /api/core-mining-probe</code>",
@@ -533,7 +533,7 @@
       },
       "disk": {
         "title": "Low disk space guard",
-        "body": "Monitors free space on the datadir volume (~every 30s). At <strong>1 GiB or less</strong>, the Overview banner and optional tray/desktop notification warn you, and full block body download <strong>pauses</strong> until more than 1 GiB is free again (auto-resumes after you free or enlarge the disk). Header sync can continue."
+        "body": "Monitors free space on the datadir volume (~every 30s). At <strong>4 GiB or less</strong>, the Overview banner and optional tray/desktop notification warn you, and full block body download <strong>pauses</strong> until more than 4 GiB is free again (auto-resumes after you free or enlarge the disk). Header sync can continue. At <strong>2 GiB or less</strong> the node shuts down cleanly."
       },
       "firewall": {
         "title": "Firewall & preflight",
@@ -921,7 +921,7 @@
   "footer": {
     "tagline": "Much faster full Dogecoin node, written in Go and operated from your browser.",
     "uaLabel": "P2P user-agent",
-    "uaNote": "Announces as DogeGo on the wire. Not Shibetoshi, and not Dogecoin Core. Optional comment: <code>/DogeGo:0.1.3-beta(your-note)/</code>",
+    "uaNote": "Announces as DogeGo on the wire. Not Shibetoshi, and not Dogecoin Core. Optional comment: <code>/DogeGo:0.1.4-beta(your-note)/</code>",
     "productHeading": "Product",
     "productFullnode": "Full node",
     "productRoadmap": "Roadmap",
@@ -936,7 +936,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Ports & networks",
-    "copyright": "DogeGo v0.1.3-beta · Dogecoin Node · dogego.org",
+    "copyright": "DogeGo v0.1.4-beta · Dogecoin Node · dogego.org",
     "disclaimer": "Mainnet rules follow Dogecoin Core (no protocol forks). DogeGo Core is separate code with native Go storage. Optional self-cert via the Docs tab (Features section) / dogego cert live-soak.",
     "devDocs": "Documentation",
     "devCredits": "Credits"

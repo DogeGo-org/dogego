@@ -57,31 +57,9 @@ func (p *Pool) pruneBlockTxs(iter blockTxIter) []string {
 		return nil
 	})
 
-	_ = iter(func(i uint32, tx *wire.Tx) error {
-		if i == 0 || isCoinbaseVin(tx) {
-			return nil
-		}
-		id := txidDisplayHex(tx.TxHash())
-		for vout := range tx.Vout {
-			spender := p.SpenderOfOutpoint(id, uint32(vout))
-			if spender == "" {
-				continue
-			}
-			if _, dup := seen[spender]; dup {
-				continue
-			}
-			cluster, err := p.RemoveCluster(spender)
-			if err != nil {
-				continue
-			}
-			for _, cid := range cluster {
-				seen[cid] = struct{}{}
-				removed = append(removed, cid)
-			}
-		}
-		return nil
-	})
-
+	// Core removeForBlock drops confirmed txs and mempool conflicts that spend
+	// the same inputs. Children that spend outputs created by the block stay:
+	// those coins are now confirmed, and the child is still unconfirmed.
 	_ = iter(func(i uint32, tx *wire.Tx) error {
 		if i == 0 || isCoinbaseVin(tx) {
 			return nil

@@ -177,7 +177,7 @@ func prepareHeadersForConnectValidated(j *store.HeaderJournal, aux *store.Header
 	if forkAt < tipH {
 		recordHeaderReorgAnalytics(j, aux, bs, forkAt, tipH, decoded, inc, cur, prefer)
 	}
-	return truncateChainToHeightLocked(j, aux, bs, forkAt)
+	return truncateChainForReorgLocked(j, aux, bs, forkAt)
 }
 
 // skipHeadersAlreadyOnActiveChain drops a prefix that already sits on the journal.

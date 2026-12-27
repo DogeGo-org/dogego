@@ -82,7 +82,9 @@ func applyPlatform(opts Options) error {
 	if err := os.WriteFile(path, []byte(launchAgentBody(opts)), 0o644); err != nil {
 		return fmt.Errorf("autostart: write plist: %w", err)
 	}
-	_ = exec.Command("launchctl", "bootout", guiDomain(), path).Run()
+	// Do not bootout a running agent on every Settings save. That stopped the
+	// node when macOS had started it. bootstrap of an already loaded agent is
+	// enough for the next sign-in; a missing agent is loaded below.
 	if out, err := exec.Command("launchctl", "bootstrap", guiDomain(), path).CombinedOutput(); err != nil {
 		// Older macOS / non-GUI sessions: try classic load -w.
 		if out2, err2 := exec.Command("launchctl", "load", "-w", path).CombinedOutput(); err2 != nil {

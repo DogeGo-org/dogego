@@ -200,8 +200,8 @@
     "source": "minimal",
     "hex": "",
     "mutation": "bad_vout_empty_scriptpubkey",
-    "want_accept": false,
-    "want_error_substr": "scriptpubkey"
+    "want_accept": true,
+    "want_error_substr": ""
   },
   {
     "name": "check_bad_vin_empty",

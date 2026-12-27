@@ -36,12 +36,9 @@ func CheckTransaction(tx *wire.Tx, checkDuplicateInputs bool) error {
 	}
 	var totalOut int64
 	for i, o := range tx.Vout {
-		if len(o.PkScript) == 0 {
-			return fmt.Errorf("bad-txns-vout-empty-scriptpubkey")
-		}
+		// Core CheckTransaction allows an empty scriptPubKey.
 		// Core CheckTransaction does not reject OP_RETURN / unspendable outputs with
-		// non-zero value (coins may be burned on-chain). Non-zero OP_RETURN is mempool
-		// policy only (IsStandardTx → non-zero-op-return).
+		// non-zero value (coins may be burned on-chain), and neither does IsStandardTx.
 		if o.Value < 0 {
 			return fmt.Errorf("bad-txns-vout-negative")
 		}

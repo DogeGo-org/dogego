@@ -24,6 +24,14 @@ func TruncateChainToHeight(j *store.HeaderJournal, aux *store.HeaderAuxJournal, 
 }
 
 func truncateChainToHeightLocked(j *store.HeaderJournal, aux *store.HeaderAuxJournal, bs *BlockStoreCtx, keepThrough int64) error {
+	return truncateChainToHeightLockedOpt(j, aux, bs, keepThrough, false)
+}
+
+func truncateChainForReorgLocked(j *store.HeaderJournal, aux *store.HeaderAuxJournal, bs *BlockStoreCtx, keepThrough int64) error {
+	return truncateChainToHeightLockedOpt(j, aux, bs, keepThrough, true)
+}
+
+func truncateChainToHeightLockedOpt(j *store.HeaderJournal, aux *store.HeaderAuxJournal, bs *BlockStoreCtx, keepThrough int64, allowDeepReorg bool) error {
 	if j == nil {
 		return fmt.Errorf("truncate: nil journal")
 	}
@@ -45,7 +53,7 @@ func truncateChainToHeightLocked(j *store.HeaderJournal, aux *store.HeaderAuxJou
 		// Never chop headers that already have contiguous bodies on disk (live:
 		// auxpow/bad-nBits recovery rewound 6.38M → 371336 while bodies stayed),
 		// unless it is a small near-tip rewind (reorg or bad block linkage at tip).
-		if contiguous >= 0 && keepThrough < contiguous && contiguous-keepThrough > maxTipRewindWithBodies {
+		if !allowDeepReorg && contiguous >= 0 && keepThrough < contiguous && contiguous-keepThrough > maxTipRewindWithBodies {
 			applog.Line("headers", fmt.Sprintf("truncate refused: keepThrough %d is below contiguous bodies %d (tip %d) - rotate peers instead of deleting covered headers",
 				keepThrough, contiguous, tipH))
 			return fmt.Errorf("truncate: refuse keepThrough %d below contiguous bodies %d", keepThrough, contiguous)

@@ -61,6 +61,9 @@ func recoverableHeaderPeerErr(err error) bool {
 	if IsForkFromGenesisHeaderErr(err) {
 		return true
 	}
+	if strings.Contains(s, "fork rejected") {
+		return true
+	}
 	if strings.Contains(s, "already-stored headers after tip locator") {
 		return true
 	}

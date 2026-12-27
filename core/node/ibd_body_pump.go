@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -57,6 +58,9 @@ func (s *progressiveRawState) requestBodiesOnPeer(w *MsgWriter, p chain.Params, 
 func (s *progressiveRawState) requestBodiesFromPeer(w *MsgWriter, p chain.Params, bs *BlockStoreCtx, lane int, peerKnown int64) int {
 	_ = p
 	if s == nil || bs == nil || !BodiesBehindHeaders(bs) {
+		return 0
+	}
+	if w != nil && blockPeerWriteDead(w.PeerAddr) {
 		return 0
 	}
 	if lane < 0 {
@@ -203,12 +207,57 @@ func sendBlockGetData(w *MsgWriter, claim rawBatchClaim) error {
 	}
 	if err := w.WriteTimeout("getdata", pl, ibdGetDataWriteTimeout); err != nil {
 		applog.Line("block", fmt.Sprintf("getdata %s %d..%d write failed: %v", w.PeerAddr, claim.lo, claim.hi, err))
+		noteDeadBlockPeer(w.PeerAddr)
 		return err
 	}
+	clearDeadBlockPeer(w.PeerAddr)
 	if shouldLogBlockGetData() {
 		applog.Line("block", fmt.Sprintf("getdata %s %d..%d (%d block(s))", w.PeerAddr, claim.lo, claim.hi, len(claim.hashes)))
 	}
 	return nil
+}
+
+// deadGetDataPeer remembers sockets whose last getdata write failed. The live
+// stall kept asking a closed primary every 2s because FailPeerLink closed the
+// socket and the body race still selected that writer.
+var deadGetDataPeer sync.Map
+
+const deadGetDataPeerTTL = 15 * time.Second
+
+func noteDeadBlockPeer(addr string) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return
+	}
+	deadGetDataPeer.Store(addr, time.Now())
+	if pm := currentLivePeerMgr(nil); pm != nil {
+		pm.FailPeerLink(addr)
+	}
+}
+
+func clearDeadBlockPeer(addr string) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return
+	}
+	deadGetDataPeer.Delete(addr)
+}
+
+func blockPeerWriteDead(addr string) bool {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return false
+	}
+	v, ok := deadGetDataPeer.Load(addr)
+	if !ok {
+		return false
+	}
+	at, _ := v.(time.Time)
+	if at.IsZero() || time.Since(at) > deadGetDataPeerTTL {
+		deadGetDataPeer.Delete(addr)
+		return false
+	}
+	return true
 }
 
 func shouldLogBlockGetData() bool {
@@ -945,7 +994,7 @@ func bodyRaceWriters(pm *PeerMgr, prefer *MsgWriter, hole int64) []*MsgWriter {
 	}
 	var all []cand
 	add := func(w *MsgWriter) {
-		if w == nil {
+		if w == nil || blockPeerWriteDead(w.PeerAddr) {
 			return
 		}
 		for _, c := range all {

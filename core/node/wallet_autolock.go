@@ -14,7 +14,7 @@ import (
 
 // runWalletAutoLock locks encrypted wallets when walletpassphrase timeout expires.
 func runWalletAutoLock(ctx context.Context, disk *wallet.Disk) {
-	if disk == nil || !disk.IsEncrypted() {
+	if disk == nil {
 		return
 	}
 	go func() {
@@ -25,11 +25,14 @@ func runWalletAutoLock(ctx context.Context, disk *wallet.Disk) {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
+				if !disk.IsEncrypted() {
+					continue
+				}
 				until := disk.UnlockUntil()
 				if until <= 0 {
 					continue
 				}
-				if time.Now().Unix() >= until {
+				if time.Now().Unix() > until {
 					_ = disk.Lock()
 				}
 			}

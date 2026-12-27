@@ -26,7 +26,7 @@ func (w *Disk) ReplaceWithBackup(data []byte) error {
 	}
 	w.mu.Lock()
 	tmp := w.path + ".restore-tmp"
-	if err := os.WriteFile(tmp, walletJSON, 0o600); err != nil {
+	if err := writeFileSync(tmp, walletJSON, 0o600); err != nil {
 		w.mu.Unlock()
 		return err
 	}
@@ -123,7 +123,7 @@ func (w *Disk) adoptPersistedLocked(src *Disk) {
 	w.pqDiskMigration = src.pqDiskMigration
 	w.usedRecvScripts = src.usedRecvScripts
 	w.importedDesc = src.importedDesc
-	w.rotatePending = nil
+	w.rotatePending = src.rotatePending
 	w.keyImportBatch = 0
 	w.keyImportDirty = false
 	w.importHold = 0

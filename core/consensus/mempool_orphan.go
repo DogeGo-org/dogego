@@ -68,13 +68,27 @@ func AcceptMempoolTxWithOrphans(raw []byte, tx *wire.Tx, pool *mempool.Pool, orp
 		}
 		return err
 	}
-	fees, sizes := MempoolEvictionMaps(pool, adm.View)
-	AddCandidateEvictionEntry(tx, raw, adm.View, fees, sizes)
-	if err := pool.AddWithEviction(raw, fees, sizes); err != nil {
+	if err := addAdmittedTx(raw, tx, pool, adm); err != nil {
 		return err
 	}
 	promoteOrphanChildren(pool, orphans, adm, txidDisplayFromLE(tx.TxHash()))
 	return nil
+}
+
+// addAdmittedTx stores a tx that passed admission. The per-tx fee map needs a coin lookup for
+// every pooled input, so it is built only when something has to be evicted.
+func addAdmittedTx(raw []byte, tx *wire.Tx, pool *mempool.Pool, adm MempoolAdmission) error {
+	var fees map[string]int64
+	var sizes map[string]int
+	if pool.NeedsEvictionFor(len(raw)) {
+		fees, sizes = MempoolEvictionMaps(pool, adm.View)
+		AddCandidateEvictionEntry(tx, raw, adm.View, fees, sizes)
+	}
+	err := pool.AddWithEviction(raw, fees, sizes)
+	if errors.Is(err, mempool.ErrSpendConflict) {
+		return ErrSpendInMempool
+	}
+	return err
 }
 
 func promoteOrphanChildren(pool *mempool.Pool, orphans OrphanStore, adm MempoolAdmission, parentTxid string) {
@@ -93,12 +107,13 @@ func promoteOrphanChildren(pool *mempool.Pool, orphans OrphanStore, adm MempoolA
 		if err := AcceptMempoolTxAdmission(child, adm); err != nil {
 			if errors.Is(err, ErrMissingPrevout) {
 				_, _ = orphans.Add(raw, MissingParentTxIDs(child, adm.View), "")
+				continue
 			}
+			// Core erases an orphan once its parents are known and it is refused.
+			orphans.Remove(cid)
 			continue
 		}
-		fees, sizes := MempoolEvictionMaps(pool, adm.View)
-		AddCandidateEvictionEntry(child, raw, adm.View, fees, sizes)
-		if err := pool.AddWithEviction(raw, fees, sizes); err != nil {
+		if err := addAdmittedTx(raw, child, pool, adm); err != nil {
 			continue
 		}
 		orphans.Remove(cid)

@@ -110,6 +110,11 @@ func CATrustStatus(caCertPath string) TrustStatus {
 	}
 }
 
+// UntrustLocalCA removes the DogeGo local CA from the user trust store.
+func UntrustLocalCA() error {
+	return removeLocalCAFromTrustStore()
+}
+
 func removeLocalCAFromTrustStore() error {
 	switch runtime.GOOS {
 	case "windows":

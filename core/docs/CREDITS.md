@@ -79,6 +79,14 @@ Every direct module, C library, and vendored file is listed in [DEPENDENCIES.md]
 | Upstream tree | [libdogecoin `src/raccoon_g`](https://github.com/dogecoinfoundation/libdogecoin/tree/0.1.5-dev/src/raccoon_g) |
 | Core green PR | [dogecoinfoundation/dogecoin#8](https://github.com/dogecoinfoundation/dogecoin/pull/8) |
 
+## Code review and testing
+
+These people from the Dogecoin community reviewed DogeGo, tested it, and reported problems so the node can be made safer. They did not write DogeGo. The thanks are for the review work.
+
+| Name | Link | Role |
+|------|------|------|
+| Bernie | [Bernie4749](https://x.com/Bernie4749) | Dogecoin community review and testing. Reported the December 2026 findings that led to the wallet, consensus, sync, RPC, dashboard, and installer fixes. |
+
 ## How to be listed
 
 If you contribute code, review, KATs, docs, DogeBox packaging, or research that DogeGo relies on, open a PR adding a short row here (name, role, links). Keep entries factual and opt-in.

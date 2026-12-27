@@ -316,7 +316,7 @@ func buildAltForkHeaders(g80 []byte, n int, bits uint32) [][]byte {
 	return out
 }
 
-func TestPrepareHeadersForConnect_marginalReorgDeferred(t *testing.T) {
+func TestPrepareHeadersForConnect_greaterWorkReorgs(t *testing.T) {
 	dir := t.TempDir()
 	p, err := chain.ParamsFor(chain.RebootTestnet)
 	if err != nil {
@@ -338,12 +338,19 @@ func TestPrepareHeadersForConnect_marginalReorgDeferred(t *testing.T) {
 		decoded[i] = wire.DecodedHeader{Header80: h}
 	}
 	err = prepareHeadersForConnect(j, nil, decoded, nil)
-	if err == nil || !strings.Contains(err.Error(), "fork deferred") {
-		t.Fatalf("got %v", err)
+	if err != nil {
+		t.Fatalf("greater chain work must reorg: %v", err)
 	}
 	tip, _ := j.TipHeight()
-	if tip != 100 {
-		t.Fatalf("tip %d want 100 unchanged", tip)
+	if tip != 0 {
+		t.Fatalf("after reorg prep tip=%d want 0", tip)
+	}
+	if err := j.AppendHeaders(alt); err != nil {
+		t.Fatal(err)
+	}
+	tip, _ = j.TipHeight()
+	if tip != 101 {
+		t.Fatalf("tip %d want 101", tip)
 	}
 }
 

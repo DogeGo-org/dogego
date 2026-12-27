@@ -146,7 +146,7 @@ func probePQMempoolCorpus(out *CorePQProbeResult) {
 	}
 	want := map[string]bool{
 		"pq_commitment_op_return":      false,
-		"pq_commitment_nonzero_reject": false,
+		"pq_commitment_nonzero_accept": false,
 		"pq_carrier_p2sh_accept":       false,
 	}
 	for _, v := range vecs {

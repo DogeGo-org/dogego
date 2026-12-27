@@ -48,7 +48,7 @@ func TestVerifyScriptP2SHCLTVMultisig(t *testing.T) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	digest, err := wire.CalcSignatureHashLegacy(ms, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestVerifyScriptP2SHCSVMultisig(t *testing.T) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	digest, err := wire.CalcSignatureHashLegacy(ms, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

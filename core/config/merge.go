@@ -138,6 +138,7 @@ type Merged struct {
 	WebUITLSLocal    bool
 	RpcTLSLocal      bool
 	LocalTLSTrustCA  bool
+	WebUIRemoteAuth  bool
 	DogeGoRelayCGNAT DogeGoRelayCGNAT
 	CoreRPCAddr      string
 	CoreRPCUser      string
@@ -286,6 +287,7 @@ func FileFromMerged(m Merged) File {
 		WebUITLSLocal:                 m.WebUITLSLocal,
 		RpcTLSLocal:                   m.RpcTLSLocal,
 		LocalTLSTrustCA:               m.LocalTLSTrustCA,
+		WebUIRemoteAuth:               m.WebUIRemoteAuth,
 		DogeGoRelayCGNAT:              m.DogeGoRelayCGNAT,
 		CoreRPCAddr:                   m.CoreRPCAddr,
 		CoreRPCUser:                   m.CoreRPCUser,
@@ -482,6 +484,7 @@ func MergeNode(visited map[string]bool, file File, datadir, peer, netName, rpcAd
 	out.WebUITLSLocal = file.WebUITLSLocal
 	out.RpcTLSLocal = file.RpcTLSLocal
 	out.LocalTLSTrustCA = file.LocalTLSTrustCA
+	out.WebUIRemoteAuth = file.WebUIRemoteAuth
 	out.DogeGoRelayCGNAT = file.DogeGoRelayCGNAT
 	out.CoreRPCAddr = file.CoreRPCAddr
 	out.CoreRPCUser = file.CoreRPCUser
@@ -587,6 +590,7 @@ func FromFile(f File) Merged {
 		WebUITLSLocal:                 f.WebUITLSLocal,
 		RpcTLSLocal:                   f.RpcTLSLocal,
 		LocalTLSTrustCA:               f.LocalTLSTrustCA,
+		WebUIRemoteAuth:               f.WebUIRemoteAuth,
 	}
 	if f.AcceptDataCarrier != nil {
 		m.AcceptDataCarrier = *f.AcceptDataCarrier

@@ -40,7 +40,7 @@ func TestInboundHeadersErrorPolicy(t *testing.T) {
 		t.Fatalf("bad prev: retry=%v pause=%v mis=%v", retry, pause, mis)
 	}
 	retry, pause, mis = InboundHeadersErrorPolicy(errors.New("headers: fork rejected (insufficient chain work)"))
-	if retry || pause || !mis {
+	if retry || !pause || mis {
 		t.Fatalf("fork reject: retry=%v pause=%v mis=%v", retry, pause, mis)
 	}
 	retry, pause, mis = InboundHeadersErrorPolicy(errors.New("headers: fork deferred (marginal chain work +1; need >5 to reorg)"))
@@ -68,7 +68,7 @@ func TestShouldTryNextHeaderSyncPeer(t *testing.T) {
 	if !shouldTryNextHeaderSyncPeer(errors.New("legacy scrypt header after auxpow")) {
 		t.Fatal("auxpow peer")
 	}
-	if shouldTryNextHeaderSyncPeer(errors.New("headers: fork rejected (insufficient chain work)")) {
-		t.Fatal("fork reject should stop")
+	if !shouldTryNextHeaderSyncPeer(errors.New("headers: fork rejected (insufficient chain work)")) {
+		t.Fatal("fork reject should try the next peer")
 	}
 }

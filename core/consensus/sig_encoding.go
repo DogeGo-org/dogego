@@ -34,7 +34,8 @@ var secp256k1HalfOrder = []byte{
 func ScriptFlagsForMempool(spendHeight int64, net chain.Network, journal HeaderChain) ScriptVerifyFlags {
 	return ScriptFlagsForChain(spendHeight, net, journal) |
 		ScriptVerifyLowS | ScriptVerifyNullFail | ScriptVerifyStrictEnc | ScriptVerifyMinimalData |
-		ScriptVerifyNullDummy | ScriptVerifyDiscourageUpgradableNops
+		ScriptVerifyNullDummy | ScriptVerifyDiscourageUpgradableNops |
+		ScriptVerifySigPushOnly | ScriptVerifyCleanStack
 }
 
 func checkSignatureEncoding(sig []byte, flags ScriptVerifyFlags) error {

@@ -84,10 +84,10 @@
     "want_reject_reason": "bare-multisig"
   },
   {
-    "name": "op_return_nonzero_reject",
-    "template": "op_return_nonzero_reject",
-    "want_accept": false,
-    "want_reject_reason": "non-zero-op-return"
+    "name": "op_return_nonzero_accept",
+    "template": "op_return_nonzero_accept",
+    "want_accept": true,
+    "want_reject_reason": ""
   },
   {
     "name": "package_ancestor_limit",
@@ -99,7 +99,7 @@
     "name": "package_descendant_limit",
     "template": "package_descendant_limit",
     "want_accept": false,
-    "want_reject_reason": "too-many-descendants for 8d72c46ff10b894c672c5c57393091ca9b2a22aa553dde0e8ed35e63a918f2fa"
+    "want_reject_reason": "too-many-descendants"
   },
   {
     "name": "package_ancestor_size",
@@ -183,7 +183,7 @@
     "name": "vout_empty_scriptpubkey",
     "template": "vout_empty_scriptpubkey",
     "want_accept": false,
-    "want_reject_reason": "bad-txns-vout-empty-scriptpubkey"
+    "want_reject_reason": "scriptpubkey"
   },
   {
     "name": "txouttotal_toolarge",
@@ -201,7 +201,7 @@
     "name": "unspendable_output",
     "template": "unspendable_output",
     "want_accept": false,
-    "want_reject_reason": "non-zero-op-return"
+    "want_reject_reason": "scriptpubkey"
   },
   {
     "name": "op_return_zero",
@@ -216,10 +216,10 @@
     "want_reject_reason": ""
   },
   {
-    "name": "pq_commitment_nonzero_reject",
-    "template": "pq_commitment_nonzero_reject",
-    "want_accept": false,
-    "want_reject_reason": "non-zero-op-return"
+    "name": "pq_commitment_nonzero_accept",
+    "template": "pq_commitment_nonzero_accept",
+    "want_accept": true,
+    "want_reject_reason": ""
   },
   {
     "name": "pq_carrier_p2sh_accept",
@@ -258,10 +258,10 @@
     "want_reject_reason": "non-final"
   },
   {
-    "name": "tx_size_small_reject",
-    "template": "tx_size_small_reject",
-    "want_accept": false,
-    "want_reject_reason": "tx-size-small"
+    "name": "tx_size_small_accept",
+    "template": "tx_size_small_accept",
+    "want_accept": true,
+    "want_reject_reason": ""
   },
   {
     "name": "scriptsig_size_reject",

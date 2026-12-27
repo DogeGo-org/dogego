@@ -52,6 +52,8 @@ type progressiveRawState struct {
 	belowContSwept      bool
 
 	ibdStarted          time.Time
+	lastPrepareLog      time.Time
+	lastPrepareTip      int64
 	blocksStoredIBD     int64
 	lastStoredAt        time.Time
 	lastContigAdvanceAt time.Time       // wall time of the last contiguous tip increase (hole stall clock)
@@ -345,7 +347,12 @@ func (s *progressiveRawState) PrepareAtStartup(bs *BlockStoreCtx) {
 	if s.ibdStarted.IsZero() {
 		s.ibdStarted = time.Now()
 	}
-	applog.Line("block", fmt.Sprintf("local headers at height %d (bodies through %d); block sync active from height %d", tip, cont, s.nextProbe))
+	now := time.Now()
+	if s.lastPrepareLog.IsZero() || now.Sub(s.lastPrepareLog) >= 2*time.Minute || tip != s.lastPrepareTip {
+		s.lastPrepareLog = now
+		s.lastPrepareTip = tip
+		applog.Line("block", fmt.Sprintf("local headers at height %d (bodies through %d); block sync active from height %d", tip, cont, s.nextProbe))
+	}
 }
 
 func (s *progressiveRawState) noteBlocksStoredLocked(n int) {

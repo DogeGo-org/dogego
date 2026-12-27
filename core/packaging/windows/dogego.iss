@@ -3,7 +3,7 @@
 ;
 ; DogeGo Windows installer (Inno Setup 6.3 or newer, free and open source).
 ; Built by packaging/package.ps1 or the release workflow; values come from /D defines:
-;   ISCC /DAppVersion=0.1.3-beta /DAppVersionNumeric=0.1.3 /DSourceExe=..\..\dist\windows\dogego.exe
+;   ISCC /DAppVersion=0.1.4-beta /DAppVersionNumeric=0.1.4 /DSourceExe=..\..\dist\windows\dogego.exe
 ;        /DArtDir=..\..\dist\work\art /DOutputDir=..\..\dist\windows packaging\windows\dogego.iss
 
 #ifndef AppVersion
@@ -147,12 +147,15 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\dogego.exe"; IconFilename: "{
 ; runasoriginaluser: sign-in autostart is per user (Task Scheduler / HKCU Run) and must
 ; be registered for the person who ran Setup, not the elevated administrator token.
 Filename: "{app}\dogego.exe"; Parameters: "autostart enable"; Flags: runhidden runasoriginaluser waituntilterminated; Tasks: startup; StatusMsg: "{cm:RegisterAutostart}"
-Filename: "{app}\dogego.exe"; Parameters: "autostart disable -if-unconfigured"; Flags: runhidden runasoriginaluser waituntilterminated; Tasks: not startup; Check: not IsUpgrade
+Filename: "{app}\dogego.exe"; Parameters: "autostart disable -if-unconfigured"; Flags: runhidden runasoriginaluser waituntilterminated; Tasks: not startup; Check: not IsUpdateMode
 Filename: "{app}\dogego.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 Filename: "{app}\dogego.exe"; Parameters: "{code:RelaunchParams}"; Flags: nowait runasoriginaluser; Check: IsUpdateMode
 
 [UninstallRun]
 Filename: "{app}\dogego.exe"; Parameters: "autostart disable"; Flags: runhidden waituntilterminated; RunOnceId: "DogeGoAutostartOff"
+Filename: "{app}\dogego.exe"; Parameters: "tls untrust-ca"; Flags: runhidden waituntilterminated; RunOnceId: "DogeGoUntrustCA"
+Filename: "{app}\dogego.exe"; Parameters: "register-url-protocol -unregister"; Flags: runhidden waituntilterminated; RunOnceId: "DogeGoUrlOff"
+Filename: "{app}\dogego.exe"; Parameters: "firewall remove"; Flags: runhidden waituntilterminated; RunOnceId: "DogeGoFirewallOff"
 
 [UninstallDelete]
 Type: files; Name: "{app}\dogego.exe.prev"
@@ -263,4 +266,10 @@ begin
     exit;
   Path := Dir + '\installer-locale';
   SaveStringToFile(Path, InstallerLocaleCode + #13#10, False);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and (not UninstallSilent) then
+    MsgBox('DogeGo was removed. Your wallet and chain data were kept in the data directory.', mbInformation, MB_OK);
 end;

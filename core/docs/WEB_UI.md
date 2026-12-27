@@ -32,7 +32,7 @@ New wizard installs default to **HTTPS** (`webui_tls_local` + `local_tls_trust_c
 
 Use **`-notls`** on hosts that cannot terminate TLS (e.g. **DogeBox** pup entrypoint already passes it). The flag also overrides TLS flags already saved in `dogecoinconf.json` for that process. Persisted `"no_tls": true` from a `-notls` wizard save keeps HTTP on later starts.
 
-**DogeBox proxy:** set **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** so the reverse proxy’s private `RemoteAddr` passes the same loopback gates as `127.0.0.1` (wallet backup, send, Settings writes, Console, …). Default remains off. See [SECURITY.md](SECURITY.md).
+**DogeBox proxy:** set a dashboard PIN, then **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`**, so the reverse proxy’s private `RemoteAddr` passes the same loopback gates as `127.0.0.1` only after that PIN session (wallet backup, send, Settings writes, Console, …). Default remains off. See [SECURITY.md](SECURITY.md).
 
 See [SECURITY.md](SECURITY.md#local-https-optional) and [OPERATOR.md](OPERATOR.md#tls).
 
@@ -44,6 +44,7 @@ See [SECURITY.md](SECURITY.md#local-https-optional) and [OPERATOR.md](OPERATOR.m
 4. On the last step:
    - **Back** - previous step only (no **Next**).
    - **Save & start node** (green) - saves config, starts the node process, and navigates to the **dashboard in the same tab** (not a new browser window).
+   - **Quit DogeGo** stops the setup process. Closing the browser tab does not stop it.
 5. **Do not open browser automatically** is unchecked by default on desktop so manual `dogego node` starts open the dashboard; the setup wizard still navigates in the same tab after **Save & start node** (no extra window). **System tray** is checked by default on desktop installs.
 6. **P2P identity (Network step):** optional **user-agent comment** plus an optional **tip address** published in the wire user-agent (visible to every peer). You can generate a **dedicated DogeGo HD tip key** at `m/44'/3'/0'/2/0` (separate from Receive) or paste your own address. A **wire user-agent preview** updates as you type (setup wizard and Settings).
 7. **Reboot testnet founders:** on **Finish** (testnet + full node), the wizard runs **founder preflight** (`POST /api/setup/founder-preflight`) - same checks as `dogego cert founder`.
@@ -78,7 +79,7 @@ The node must be running for `dogecoin:` links; `dogego open --url %1` is invoke
 - **Layout (top to bottom):** chain search card (height, hash, txid, or address) → **Node health** (Chain tip, Sync, Mining, Mempool cards; Chain tip is the single dark card, the rest are white) → **Network pulse** (Transactions / day, Fees / day, Hashrate, Block interval with delta badges vs the previous 24 h, plus the **Transactions per day** and **Who found the blocks** charts, all derived from the block bodies stored on this node) → **Activity** (live Sync progress, Peers, and Mempool charts).
 - **Look and feel:** light warm background (`#f6f5f1`), white cards with a 1.5px `#dad8d0` border and 18px radius, no shadows; black topbar and sidebar (`#121212`) with a gold accent (`#d9a70f`); all numbers in the monospace font. Dark primary buttons; green pills for FULL / MAINNET; the site and the dashboard share this palette.
 - **Update available** banner when GitHub Releases has a newer version (dismissible; rechecks daily).
-- **Low disk space** banner when free space on the datadir volume is **2 GiB or less**: pauses full-block download, optional tray/desktop notification; download resumes automatically once more than 2 GiB is free ([OPERATOR.md](OPERATOR.md)).
+- **Low disk space** banner when free space on the datadir volume is **4 GiB or less**: pauses full-block download, optional tray/desktop notification; download resumes automatically once more than 4 GiB is free. The node shuts down cleanly at **2 GiB** ([OPERATOR.md](OPERATOR.md)).
 - **Chain tip** KPI shows **stored contiguous block bodies** only (not the header tip). Header progress stays on the sync hero, sync dock, and Sync progress chart.
 - Blockchain sync: header tip vs **contiguous block bodies** (chainActive); hero shows **Downloading headers**, **Downloading blocks**, or **Synced** with a Core-style status line.
 - **Startup order:** the first P2P action is `getheaders` from the first handshaked peer (fixed seeds, no DNS wait). As soon as headers lead stored bodies, a full node downloads those blocks in parallel; SPV stays headers-only. Live peers keep polling `getheaders` about every 2s and follow unknown block `inv` so the header tip tracks the network while mining waits to hash.
@@ -121,7 +122,7 @@ The node must be running for `dogecoin:` links; `dogego open --url %1` is invoke
 - **Address book** tab - all tracked HD/import/watch/cosigner addresses sorted by **path / type** (receive indices, then **node tip** `m/44'/3'/0'/2/0`, then change, then imports); Core wallet.dat replay rows show `iskeypool` and `hd_keypool_core_index` as keypool/core-pool tags.
 - Toolbar: **filter** (address, path, label, keypool/Core pool index), **Address type** (including keypool), **Generate address** (`POST /api/wallet/address/new` → Core `getnewaddress`), **Refill keypool** on HD wallets (`POST /api/wallet/keypool-refill` → Core `keypoolrefill`; useful after Core `wallet.dat` import when pool-only rows remain).
 - Per-row **copy** button and inline **label edit** (`POST /api/wallet/address/label` → Core `setlabel`).
-- **Monthly backup reminder** - banner when no wallet backup download in 30 days (browser `localStorage` **`dogego_backup_last_download`**); **Dismiss 30 days** snoozes the banner; download records a fresh timestamp. The file includes family members, checks, multisig, and the authenticator when 2FA is on. Restore loads it immediately; restart so balances rescan.
+- **Monthly backup reminder** - banner when no wallet backup download in 30 days (browser `localStorage` **`dogego_backup_last_download`**); **Dismiss 30 days** snoozes the banner; download records a fresh timestamp. The file includes family members, checks, multisig, and the authenticator when 2FA is on. Restore loads it immediately and starts a full rescan from block 0.
 - Stable refresh - address list reloads only when you open the tab or after generate/import/label (not on every wallet poll).
 - Wallet path line (`#recv-meta`) and balance/status line (`#recv-status`) update independently to avoid layout jumps during sync.
 
@@ -328,6 +329,7 @@ See also [CORE_PARITY_GAPS.md](CORE_PARITY_GAPS.md) § Web dashboard mapping.
 | `POST /api/extensions/install` | Install `{ "id" }` or `{ "url", "sha256"? }` or multipart zip field `zip` |
 | `POST /api/extensions/uninstall` | Uninstall `{ "id", "remove_data" }` |
 | `GET /api/extensions/panel?id=<extension-id>` | Extension status panel (invokes extension `ui.status_method` RPC; renders `ui.panel_title` / `ui.summary`) |
+| `GET /api/ext/{id}/…` | Extension HTTP gateway. Loopback-only except the public POS shop path. Writes need dashboard unlock. |
 | `POST /api/update/check` | Force immediate GitHub release check (loopback) |
 | `POST /api/update/download` | Download + SHA256-verify release binary to `<datadir>/updates/` |
 | `POST /api/update/apply` | Install verified update and restart into new binary (loopback) |

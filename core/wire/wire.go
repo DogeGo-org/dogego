@@ -73,6 +73,9 @@ func ReadMessageMax(r io.Reader, magic [4]byte, maxPayload uint32) (string, []by
 	if maxPayload > MaxMessagePayload {
 		maxPayload = MaxMessagePayload
 	}
+	if cmdCap := MaxPayloadForCommand(cmd); cmdCap < maxPayload {
+		maxPayload = cmdCap
+	}
 	if n > maxPayload {
 		return "", nil, fmt.Errorf("oversized message %d", n)
 	}

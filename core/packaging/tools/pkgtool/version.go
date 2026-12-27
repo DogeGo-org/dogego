@@ -6,7 +6,7 @@ import (
 	"dogego/version"
 )
 
-// releaseVersion is the user-facing package version, e.g. 0.1.3-beta.
+// releaseVersion is the user-facing package version, e.g. 0.1.4-beta.
 func releaseVersion() string {
 	v := version.ClientVersion
 	if version.Beta {

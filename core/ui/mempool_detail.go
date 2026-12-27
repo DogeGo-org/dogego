@@ -6,6 +6,9 @@
 package ui
 
 import (
+	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -343,6 +346,69 @@ func clampMempoolDetailLimit(limit int) int {
 	return limit
 }
 
+// mempoolDetailQuery is the dashboard table window. SummaryOnly skips row
+// payloads so the size chart can load from a histogram of the whole pool.
+type mempoolDetailQuery struct {
+	Limit       int
+	Offset      int
+	Sort        string
+	Order       string
+	Query       string
+	SummaryOnly bool
+	Paged       bool
+	WalletRoles map[string]string
+}
+
+var mempoolSizeEdges = []int{0, 200, 300, 400, 600, 1000, 2000, 5000, 10000}
+
+func mempoolSizeHistogram(entries []mempool.MemPoolVerboseEntry, orphanRows []map[string]any) []map[string]any {
+	counts := make([]int, len(mempoolSizeEdges))
+	add := func(n int) {
+		if n <= 0 {
+			return
+		}
+		for i := 0; i < len(mempoolSizeEdges)-1; i++ {
+			if n < mempoolSizeEdges[i+1] {
+				counts[i]++
+				return
+			}
+		}
+		counts[len(counts)-1]++
+	}
+	for _, e := range entries {
+		n := e.VSize
+		if n <= 0 {
+			n = e.Size
+		}
+		add(n)
+	}
+	for _, row := range orphanRows {
+		n, _ := row["vsize"].(int)
+		if n <= 0 {
+			n, _ = row["size"].(int)
+		}
+		add(n)
+	}
+	out := make([]map[string]any, 0, len(counts))
+	for i, c := range counts {
+		lo := mempoolSizeEdges[i]
+		label := ""
+		hi := 0
+		if i+1 < len(mempoolSizeEdges) {
+			hi = mempoolSizeEdges[i+1]
+			label = strconv.Itoa(lo) + "-" + strconv.Itoa(hi) + " vB"
+		} else {
+			label = "≥" + strconv.Itoa(lo) + " vB"
+		}
+		item := map[string]any{"label": label, "count": c, "lo": lo}
+		if hi > 0 {
+			item["hi"] = hi
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 // MempoolDetailForAPI returns a Core getmempoolinfo-shaped subset plus a capped list of txs (verbose rows).
 func MempoolDetailForAPI(pool *mempool.Pool, limit int, conf config.File, orphanCount func() int) map[string]any {
 	return MempoolDetailForAPIWithStore(pool, limit, conf, orphanCount, nil, nil, nil, nil, 0, nil)
@@ -351,13 +417,29 @@ func MempoolDetailForAPI(pool *mempool.Pool, limit int, conf config.File, orphan
 // MempoolDetailForAPIWithStore fills fees and feerate_percentiles when prevouts resolve.
 // peerFeeFilterKoinuPerKB is the max BIP133 feefilter from connected peers (0 if none).
 func MempoolDetailForAPIWithStore(pool *mempool.Pool, limit int, conf config.File, orphanCount func() int, orphanTxIDs func() []string, txIndex *store.TxIndex, blocks *store.RawBlockStore, utxo *store.UtxoCache, peerFeeFilterKoinuPerKB uint64, orphanSizes func() map[string]int) map[string]any {
+	return mempoolDetailForAPIQuery(pool, conf, orphanCount, orphanTxIDs, txIndex, blocks, utxo, peerFeeFilterKoinuPerKB, orphanSizes, mempoolDetailQuery{Limit: limit})
+}
+
+func mempoolDetailForAPIQuery(pool *mempool.Pool, conf config.File, orphanCount func() int, orphanTxIDs func() []string, txIndex *store.TxIndex, blocks *store.RawBlockStore, utxo *store.UtxoCache, peerFeeFilterKoinuPerKB uint64, orphanSizes func() map[string]int, q mempoolDetailQuery) map[string]any {
 	if pool == nil {
 		return map[string]any{
 			"loaded":      false,
 			"dogego_note": "Mempool not available in this process",
 		}
 	}
-	limit = clampMempoolDetailLimit(limit)
+	limit := q.Limit
+	if q.SummaryOnly {
+		limit = 0
+	} else if q.Paged {
+		if limit <= 0 {
+			limit = 60
+		}
+		if limit > 200 {
+			limit = 200
+		}
+	} else {
+		limit = clampMempoolDetailLimit(limit)
+	}
 	entries, err := pool.SortedMemPoolVerbose()
 	if err != nil {
 		return map[string]any{"loaded": true, "error": err.Error()}
@@ -369,7 +451,7 @@ func MempoolDetailForAPIWithStore(pool *mempool.Pool, limit int, conf config.Fil
 	minerFloor := mempoolBlockMinTxFeePerKB()
 	belowFloor := mempoolBelowMinerFloor(entries, feeByTx, minerFloor)
 	shown := entries
-	if n > limit {
+	if !q.Paged && !q.SummaryOnly && n > limit {
 		shown = entries[:limit]
 	}
 	// txIndex/blocks stay unused here: dashboard fees use the UTXO cache only.
@@ -391,8 +473,7 @@ func MempoolDetailForAPIWithStore(pool *mempool.Pool, limit int, conf config.Fil
 		expirySec = 24 * 3600
 	}
 	now := time.Now().Unix()
-	rows := make([]map[string]any, 0, len(shown))
-	for _, e := range shown {
+	buildAccepted := func(e mempool.MemPoolVerboseEntry) map[string]any {
 		snap := feeByTx[e.TxID]
 		fees, feeDOGE, rateDOGE, known := mempoolFeeMaps(snap)
 		row := map[string]any{
@@ -417,41 +498,34 @@ func MempoolDetailForAPIWithStore(pool *mempool.Pool, limit int, conf config.Fil
 		if wait := mempoolWaitFlag(belowFloor[e.TxID], belowNodeMin, e.Time, now, expirySec); wait != "" {
 			row["dogego_wait"] = wait
 		}
-		rows = append(rows, row)
+		if role := q.WalletRoles[strings.ToLower(e.TxID)]; role != "" {
+			row["wallet"] = role
+		}
+		return row
 	}
+	allOrphans := collectMempoolOrphanRows(entries, orphanTxIDs, orphanSizes, 0)
+	var rows []map[string]any
 	var orphanRows []map[string]any
-	if orphanTxIDs != nil {
-		seen := make(map[string]struct{}, len(rows))
-		for _, r := range rows {
-			if id, ok := r["txid"].(string); ok {
-				seen[id] = struct{}{}
-			}
+	matched := n
+	offset := 0
+	if q.SummaryOnly {
+		rows = []map[string]any{}
+		orphanRows = []map[string]any{}
+	} else if q.Paged {
+		page, pageMatched := pageMempoolDetailRows(entries, allOrphans, q, buildAccepted)
+		rows = page
+		matched = pageMatched
+		offset = q.Offset
+		if offset < 0 {
+			offset = 0
 		}
-		var sizes map[string]int
-		if orphanSizes != nil {
-			sizes = orphanSizes()
+		orphanRows = []map[string]any{}
+	} else {
+		rows = make([]map[string]any, 0, len(shown))
+		for _, e := range shown {
+			rows = append(rows, buildAccepted(e))
 		}
-		for _, id := range orphanTxIDs() {
-			if id == "" {
-				continue
-			}
-			if _, ok := seen[id]; ok {
-				continue
-			}
-			row := map[string]any{
-				"txid":        id,
-				"orphan":      true,
-				"dogego_wait": "orphan",
-			}
-			if sz := sizes[id]; sz > 0 {
-				row["size"] = sz
-				row["vsize"] = sz
-			}
-			orphanRows = append(orphanRows, row)
-			if len(orphanRows) >= limit {
-				break
-			}
-		}
+		orphanRows = collectMempoolOrphanRows(entries, orphanTxIDs, orphanSizes, limit)
 	}
 	incrCfg := conf.IncrementalRelayFeeKoinuPerKB
 	if incrCfg == 0 {
@@ -491,8 +565,11 @@ func MempoolDetailForAPIWithStore(pool *mempool.Pool, limit int, conf config.Fil
 		"transactions":                        rows,
 		"transactions_total":                  n,
 		"transactions_returned":               len(rows),
+		"transactions_matched":                matched,
+		"transactions_offset":                 offset,
 		"orphan_transactions":                 orphanRows,
 		"orphan_transactions_total":           oc,
+		"size_histogram":                      mempoolSizeHistogram(entries, allOrphans),
 		"dogego_config_minrelay_koinu":        minCfg,
 		"dogego_config_incremental_koinu":     incrCfg,
 		"dogego_mempool_rolling_minfee_koinu": rolling,
@@ -578,4 +655,179 @@ func peerFeeFilterMaxKoinu(cfg StartConfig) uint64 {
 		return 0
 	}
 	return cfg.PeerFeeFilterMax()
+}
+
+func collectMempoolOrphanRows(entries []mempool.MemPoolVerboseEntry, orphanTxIDs func() []string, orphanSizes func() map[string]int, max int) []map[string]any {
+	if orphanTxIDs == nil {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(entries))
+	for _, e := range entries {
+		seen[strings.ToLower(e.TxID)] = struct{}{}
+	}
+	var sizes map[string]int
+	if orphanSizes != nil {
+		sizes = orphanSizes()
+	}
+	var rows []map[string]any
+	for _, id := range orphanTxIDs() {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[strings.ToLower(id)]; ok {
+			continue
+		}
+		row := map[string]any{
+			"txid":        id,
+			"orphan":      true,
+			"dogego_wait": "orphan",
+		}
+		if sz := sizes[id]; sz > 0 {
+			row["size"] = sz
+			row["vsize"] = sz
+		}
+		rows = append(rows, row)
+		if max > 0 && len(rows) >= max {
+			break
+		}
+	}
+	return rows
+}
+
+type mempoolPageItem struct {
+	txid   string
+	index  int
+	vsize  int
+	rate   float64
+	known  bool
+	time   int64
+	flags  int
+	orphan bool
+	entry  *mempool.MemPoolVerboseEntry
+	row    map[string]any
+}
+
+func mempoolFlagRank(orphan bool, wait string, rbf bool, wallet string) int {
+	switch {
+	case orphan:
+		return 50
+	case wait == "expiring" || wait == "low_fee" || wait == "below_min":
+		return 40
+	case wait == "slow":
+		return 30
+	case rbf:
+		return 20
+	case wallet == "sent":
+		return 12
+	case wallet == "received":
+		return 11
+	default:
+		return 0
+	}
+}
+
+func pageMempoolDetailRows(entries []mempool.MemPoolVerboseEntry, orphans []map[string]any, q mempoolDetailQuery, build func(mempool.MemPoolVerboseEntry) map[string]any) ([]map[string]any, int) {
+	needle := strings.ToLower(strings.TrimSpace(q.Query))
+	items := make([]mempoolPageItem, 0, len(entries)+len(orphans))
+	for i := range entries {
+		e := entries[i]
+		if needle != "" && !strings.Contains(strings.ToLower(e.TxID), needle) {
+			continue
+		}
+		row := build(e)
+		rate, _ := row["fee_rate"].(float64)
+		known, _ := row["fee_known"].(bool)
+		wait, _ := row["dogego_wait"].(string)
+		rbf, _ := row["bip125-replaceable"].(bool)
+		wallet, _ := row["wallet"].(string)
+		vs := e.VSize
+		if vs <= 0 {
+			vs = e.Size
+		}
+		items = append(items, mempoolPageItem{
+			txid: e.TxID, index: i, vsize: vs, rate: rate, known: known, time: e.Time,
+			flags: mempoolFlagRank(false, wait, rbf, wallet), entry: &entries[i], row: row,
+		})
+	}
+	for i, row := range orphans {
+		id, _ := row["txid"].(string)
+		if needle != "" && !strings.Contains(strings.ToLower(id), needle) {
+			continue
+		}
+		vs, _ := row["vsize"].(int)
+		items = append(items, mempoolPageItem{
+			txid: id, index: len(entries) + i, vsize: vs, flags: mempoolFlagRank(true, "orphan", false, ""),
+			orphan: true, row: row,
+		})
+	}
+	sortKey := strings.ToLower(strings.TrimSpace(q.Sort))
+	desc := strings.EqualFold(strings.TrimSpace(q.Order), "desc")
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		cmp := 0
+		switch sortKey {
+		case "txid":
+			cmp = strings.Compare(strings.ToLower(a.txid), strings.ToLower(b.txid))
+		case "flags":
+			cmp = a.flags - b.flags
+		case "vsize":
+			cmp = a.vsize - b.vsize
+		case "feerate", "fee_rate":
+			switch {
+			case a.known != b.known:
+				if a.known {
+					cmp = 1
+				} else {
+					cmp = -1
+				}
+			default:
+				switch {
+				case a.rate < b.rate:
+					cmp = -1
+				case a.rate > b.rate:
+					cmp = 1
+				}
+			}
+		case "time", "age", "in_mempool":
+			switch {
+			case a.time < b.time:
+				cmp = -1
+			case a.time > b.time:
+				cmp = 1
+			}
+		default:
+			cmp = a.index - b.index
+		}
+		if cmp == 0 {
+			cmp = strings.Compare(strings.ToLower(a.txid), strings.ToLower(b.txid))
+		}
+		if desc {
+			return cmp > 0
+		}
+		return cmp < 0
+	})
+	matched := len(items)
+	offset := q.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > matched {
+		offset = matched
+	}
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 60
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	end := offset + limit
+	if end > matched {
+		end = matched
+	}
+	out := make([]map[string]any, 0, end-offset)
+	for _, item := range items[offset:end] {
+		out = append(out, item.row)
+	}
+	return out, matched
 }

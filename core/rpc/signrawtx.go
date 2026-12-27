@@ -237,8 +237,20 @@ func signInputScript(tx *wire.Tx, idx int, spk, redeem, innerRedeem, doginalPart
 	if err != nil {
 		return nil, err
 	}
-	if consensus.IsMultisigRedeemScript(scriptCode) {
-		return signMultisigScriptSig(tx, idx, scriptCode, redeemPushes, keys, hashType)
+	keyScript := scriptCode
+	if p2sh {
+		keyRedeem := redeem
+		if len(innerRedeem) > 0 {
+			keyRedeem = innerRedeem
+		}
+		if ks, ok := consensus.SigningKeyScriptFromP2SHRedeem(keyRedeem); ok {
+			keyScript = ks
+		} else if len(innerRedeem) > 0 {
+			keyScript = innerRedeem
+		}
+	}
+	if consensus.IsMultisigRedeemScript(keyScript) {
+		return signMultisigScriptSig(tx, idx, keyScript, scriptCode, redeemPushes, keys, hashType)
 	}
 	if pub, _, ok := consensus.ParseDoginalLockRedeem(scriptCode); ok {
 		if len(doginalPartial) == 0 {
@@ -271,10 +283,10 @@ func signInputScript(tx *wire.Tx, idx int, spk, redeem, innerRedeem, doginalPart
 	}
 	var wantH160 [20]byte
 	switch {
-	case isP2PKHScript(scriptCode):
-		wantH160 = p2pkhPubKeyHash160(scriptCode)
-	case len(scriptCode) >= 3 && scriptCode[len(scriptCode)-1] == 0xac:
-		pub, perr := parseP2PKPubKeyForSign(scriptCode)
+	case isP2PKHScript(keyScript):
+		wantH160 = p2pkhPubKeyHash160(keyScript)
+	case len(keyScript) >= 3 && keyScript[len(keyScript)-1] == 0xac:
+		pub, perr := parseP2PKPubKeyForSign(keyScript)
 		if perr != nil {
 			return nil, perr
 		}
@@ -304,7 +316,7 @@ func signInputScript(tx *wire.Tx, idx int, spk, redeem, innerRedeem, doginalPart
 			return nil, fmt.Errorf("redeemScript required for P2SH")
 		}
 		parts := [][]byte{sigWithType, pubBytes}
-		if !isP2PKHScript(scriptCode) {
+		if !isP2PKHScript(keyScript) {
 			parts = [][]byte{sigWithType}
 		}
 		parts = append(parts, redeemPushes...)
@@ -336,10 +348,13 @@ func parseP2PKPubKeyForSign(pkScript []byte) ([]byte, error) {
 	return pkScript[1 : 1+want], nil
 }
 
-func signMultisigScriptSig(tx *wire.Tx, idx int, multisigRedeem []byte, p2shRedeemPushes [][]byte, keys []wifPriv, hashType uint32) ([]byte, error) {
+func signMultisigScriptSig(tx *wire.Tx, idx int, multisigRedeem, scriptCode []byte, p2shRedeemPushes [][]byte, keys []wifPriv, hashType uint32) ([]byte, error) {
 	nReq, pubs, err := consensus.ParseMultisigRedeemScript(multisigRedeem)
 	if err != nil {
 		return nil, err
+	}
+	if len(scriptCode) == 0 {
+		scriptCode = multisigRedeem
 	}
 	parts := [][]byte{{0x00}} // CHECKMULTISIG OP_0 dummy
 	signed := 0
@@ -351,7 +366,7 @@ func signMultisigScriptSig(tx *wire.Tx, idx int, multisigRedeem []byte, p2shRede
 		if !ok {
 			continue
 		}
-		digest, err := wire.CalcSignatureHashLegacy(multisigRedeem, hashType, tx, idx)
+		digest, err := wire.CalcSignatureHashLegacy(scriptCode, hashType, tx, idx)
 		if err != nil {
 			return nil, err
 		}

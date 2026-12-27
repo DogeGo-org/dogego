@@ -106,14 +106,14 @@ func DefaultDocsManifest() DocsManifest {
 		{Term: "dogego_verifypqcarrier", Explain: "External-wallet style verify of TX_C+TX_R. Prevout scriptCode auto-resolved from UTXO/txindex when pk_script_hex is omitted. Returns sighash32, pk_hex, sig_hex."},
 		{Term: "Raccoon-G / raccoon_g", Explain: "In-tree port by Ed Tubbs (github.com/edtubbs / x.com/EdTubbs); not full libdogecoin. GitHub Releases compile it with CGO on native OS runners (not cross-compile) because GMP/MPFR must match the target. See docs/RACCOON_G_BUILD.md and docs/CREDITS.md."},
 		{Term: "-notls / DOGEGO_NO_TLS", Explain: "Plain HTTP: skips local HTTPS, cert generation, and OS CA install. Use on DogeBox or first installs without TLS. Documented in WEB_UI.md and SECURITY.md."},
-		{Term: "DOGEGO_TRUST_PRIVATE_CLIENTS", Explain: "When 1, RFC1918/link-local RemoteAddr is treated as local for loopback-gated dashboard APIs (DogeBox reverse proxy). Default off. Do not enable if untrusted LAN can reach the webui port. See SECURITY.md."},
+		{Term: "DOGEGO_TRUST_PRIVATE_CLIENTS", Explain: "When 1, RFC1918/link-local RemoteAddr is treated as local for loopback-gated dashboard APIs only after a dashboard PIN session (DogeBox reverse proxy). Default off. Set a PIN before enabling it. Do not enable if untrusted LAN can reach the webui port. See SECURITY.md."},
 	})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "WALLET.md", Path: "docs/WALLET.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "PQ_CARRIER.md (BIP verify)", Path: "docs/PQ_CARRIER.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "UPGRADES.md (GitHub updates)", Path: "docs/UPGRADES.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "WEB_UI.md (-notls)", Path: "docs/WEB_UI.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "RACCOON_G_BUILD.md (CI / why not cross-compile)", Path: "docs/RACCOON_G_BUILD.md"})
-	wallet.Links = append(wallet.Links, DocsLink{Label: "CREDITS.md (Foundation, Core, libraries)", Path: "docs/CREDITS.md"})
+	wallet.Links = append(wallet.Links, DocsLink{Label: "CREDITS.md (Foundation, Core, libraries, community review)", Path: "docs/CREDITS.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "SECURITY.md (-notls / private clients)", Path: "docs/SECURITY.md"})
 	sections := []DocsSection{
 		{
@@ -245,7 +245,7 @@ func DefaultDocsManifest() DocsManifest {
 			Body:  "Package layout: cmd/dogego (CLI), node/ (run loop), p2p/, consensus/, store/, mempool/, rpc/, wallet/, ui/. Mainnet consensus is locked to Dogecoin Core (no protocol forks; see ROADMAP.md). Offline certification: dogego cert offline (CI gate), cert_offline_prerequisites bundle, dogego cert wallet-import, dogego cert wallet-migration (-offline-only), dogego cert field-evidence, dogego cert pq (format/carrier), dogego cert operator (Milestone E deep cert). Chain params (mainnet, reboot testnet, DNS/fixed seeds, genesis) are under chain/ - see CHAIN_PARAMETERS.md (not a single file). New RPC: add handler in rpc/, register in dispatch.go SupportedMethods, one-line help in help.go, test in rpc/*_test.go, checkbox in ROADMAP.md, and a row in docs/RPC.md + this Docs manifest. Consensus changes must match Dogecoin Core semantics or document intentional differences.",
 			Links: []DocsLink{
 				{Label: "ROADMAP.md (protocol lock)", Path: "ROADMAP.md"},
-				{Label: "CREDITS.md (acknowledgements)", Path: "docs/CREDITS.md"},
+				{Label: "CREDITS.md (acknowledgements and community review)", Path: "docs/CREDITS.md"},
 				{Label: "DEVELOPER_GUIDE.md", Path: "docs/DEVELOPER_GUIDE.md"},
 				{Label: "DEPENDENCIES.md (third-party libraries and services)", Path: "docs/DEPENDENCIES.md"},
 				{Label: "CHAIN_PARAMETERS.md", Path: "docs/CHAIN_PARAMETERS.md"},

@@ -181,6 +181,12 @@ func walletAddr(w *wallet.Disk) string {
 	return strings.TrimSpace(w.PeekReceiveAddress())
 }
 
+var dashboardTrustGate atomic.Pointer[websecurity.Gate]
+
+func setDashboardTrustGate(g *websecurity.Gate) {
+	dashboardTrustGate.Store(g)
+}
+
 func isLoopback(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -201,7 +207,10 @@ func isLoopback(r *http.Request) bool {
 	// Safe only when the web UI is not reachable by untrusted LAN/WAN hosts
 	// (bind to the pup IP; front with Dogebox auth; do not publish :2013 to the world).
 	if trustPrivateDashboardClients() && (ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
-		return true
+		// Private clients are local only after a dashboard PIN session.
+		// Without that, DOGEGO_TRUST_PRIVATE_CLIENTS would give the LAN wallet control.
+		g := dashboardTrustGate.Load()
+		return g != nil && g.Enabled() && g.SessionOK(r)
 	}
 	return false
 }
@@ -256,6 +265,7 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 	if cfg.ChainDataDir != "" {
 		if g, err := websecurity.NewGate(cfg.ChainDataDir); err == nil {
 			webGate = g
+			setDashboardTrustGate(g)
 		}
 	}
 	remoteAuthActive := remoteDashboardAuthRequired(cfg.EffectiveFile, cfg.ListenAddr)
@@ -1659,15 +1669,34 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 		if !readAuth(w, r) {
 			return
 		}
-		if strings.TrimSpace(r.URL.Query().Get("limit")) != "" && r.URL.Query().Get("limit") != "48" {
+		q := r.URL.Query()
+		limitRaw := strings.TrimSpace(q.Get("limit"))
+		summaryOnly := q.Get("summary") == "1"
+		paged := q.Get("offset") != "" || q.Get("sort") != "" || q.Get("q") != "" || q.Get("page") == "1"
+		if summaryOnly || paged || (limitRaw != "" && limitRaw != "48") {
 			lim := 120
-			if s := strings.TrimSpace(r.URL.Query().Get("limit")); s != "" {
-				if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			if limitRaw != "" {
+				if n, err := strconv.Atoi(limitRaw); err == nil && n > 0 {
 					lim = n
 				}
 			}
+			offset := 0
+			if s := strings.TrimSpace(q.Get("offset")); s != "" {
+				if n, err := strconv.Atoi(s); err == nil && n > 0 {
+					offset = n
+				}
+			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			detail := MempoolDetailForAPIWithStore(cfg.Pool, lim, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), utxoCacheLive(cfg), peerFeeFilterMaxKoinu(cfg), cfg.OrphanTxSizes)
+			detail := mempoolDetailForAPIQuery(cfg.Pool, cfg.EffectiveFile, cfg.OrphanCount, cfg.OrphanTxIDs, cfg.ActiveTxIndex(), cfg.ActiveRawBlocks(), utxoCacheLive(cfg), peerFeeFilterMaxKoinu(cfg), cfg.OrphanTxSizes, mempoolDetailQuery{
+				Limit:       lim,
+				Offset:      offset,
+				Sort:        q.Get("sort"),
+				Order:       q.Get("order"),
+				Query:       q.Get("q"),
+				SummaryOnly: summaryOnly,
+				Paged:       paged,
+				WalletRoles: walletMempoolRoles(cfg),
+			})
 			attachMempoolWalletFlags(cfg, detail)
 			attachMempoolNetworkPolicy(cfg, detail)
 			_ = json.NewEncoder(w).Encode(detail)

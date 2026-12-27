@@ -47,11 +47,7 @@ func TestVerifyScriptP2SHCLTVP2PK(t *testing.T) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckLockTimeVerify)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

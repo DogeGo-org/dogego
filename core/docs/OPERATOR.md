@@ -44,7 +44,7 @@ DogeGo uses **native storage only** - it does not read Dogecoin Core `blocks/` o
 - Optional wallet 2FA (TOTP, Settings → Wallet): unlock becomes `walletpassphrase "passphrase" 600 "123456"`, and transactions above the 2FA amount (plus `dumpprivkey` / `dumpwallet` / `backupwallet`) need `dogego_walletotp "123456"` within the previous 2 minutes (one approval per transaction). State is `<datadir>/<network>/wallet_2fa.json`; a backup download includes it when 2FA is on. Deleting the sidecar with the node stopped turns 2FA off. See [WALLET.md](WALLET.md#two-factor-authentication-totp).
 - `walletlock` clears keys from memory; timeout auto-locks in the background.
 - Format is **not** Core `wallet.dat` on disk; back up `wallet.json` on encrypted media.
-- **Receive tab backup reminder:** the dashboard prompts you to download `wallet.json` when no backup was saved in this browser for **30 days** (`localStorage` key **`dogego_backup_last_download`**). **Dismiss 30 days** snoozes the banner. Download and restore live on **Receive → Backup** (next to Address book) and **Settings → Wallet → Backup & restore**. The file is sent only to this browser and is not shown on screen. It includes family members, checks, multisig, and the authenticator when 2FA is on. Restore loads that wallet immediately and keeps a safety copy; restart so balances rescan. Encrypt with Settings → Wallet or `encryptwallet`.
+- **Receive tab backup reminder:** the dashboard prompts you to download `wallet.json` when no backup was saved in this browser for **30 days** (`localStorage` key **`dogego_backup_last_download`**). **Dismiss 30 days** snoozes the banner. Download and restore live on **Receive → Backup** (next to Address book) and **Settings → Wallet → Backup & restore**. The file is sent only to this browser and is not shown on screen. It includes family members, checks, multisig, and the authenticator when 2FA is on. Restore loads that wallet immediately, keeps a safety copy, and starts a full rescan from block 0. Encrypt with Settings → Wallet or `encryptwallet`.
 - **Migrating from Core:** probe with `dogego_probewalletdat` (includes `pool_count`, `pool_pubkeys`, `pool_entries` with `spends_key_matched`, `pool_keys_matched`/`pool_keys_unmatched`, `pool_unmatched_entries`, `pool_unmatched_hint`, `pool_index_min`/`pool_index_max`, `pool_indices_replayed` for Core keypool entries), import with `dogego_importwalletdat` (native BDB; returns **`keypool_hint`**, **`keypool_refill_size`** when pool-only rows remain, and **`pool_indices_replayed`** when matched HD receive pubkeys replay on import; encrypted wallets accept `options.passphrase`). Configure `core_rpc_addr` in Settings → Advanced for Core `dumpwallet` fallback. See [WALLET.md](WALLET.md), **Core wallet.dat keypool** below, and `dogego cert wallet-migration`.
 
 ## Core wallet.dat keypool (migration)
@@ -115,7 +115,8 @@ Default node builds use `CGO_ENABLED=0` and run on all three.
 ## RPC and web UI security
 
 - Bind RPC to **loopback** (`127.0.0.1`) and the web dashboard to **`localhost`** (default) or `127.0.0.1` unless you deliberately expose them.
-- Enable `rpc_user` / `rpc_password` or `rpc_cookie` in `dogecoinconf.json`.
+- Enable `rpc_user` / `rpc_password` or `rpc_cookie` in `dogecoinconf.json`. If `rpc_cookie` is on and the cookie file cannot be written, RPC does not start.
+- JSON-RPC request bodies may be up to 32 MiB so `submitblock` can carry a full block in hex.
 - For **remote** JSON-RPC (miners, LAN tools): set both a non-loopback bind **and** allowlist, same as Core `-rpcbind` + `-rpcallowip`. Example: `"rpc": "0.0.0.0:22555"` plus `"rpcallowip": ["192.168.1.0/24"]` (and auth). `rpcallowip` alone does **not** rebind off loopback.
 - Add `rpcallowip` entries (JSON array) only if RPC must accept non-loopback clients, e.g. `"rpcallowip": ["192.168.1.0/24"]`. Loopback is always allowed.
 - Optional `rpcwhitelist` limits callable methods when set, e.g. `"rpcwhitelist": ["getblockchaininfo", "getpeerinfo", "getmempoolinfo"]` (`ping` / `help` / `uptime` / `getrpcinfo` always allowed).
@@ -283,7 +284,8 @@ DNS seeds and public IP port-forwarding **do not** reliably discover two DogeGo 
 - **`minrelaytxfee`**: minimum feerate to accept and relay a tx (koinu/kB in JSON, default **100000** = 0.001 DOGE/kB; Core `-minrelaytxfee`).
 - **`incrementalrelayfee`**: added to the rolling minimum after the mempool evicts, and to the fee a replacement must pay (koinu/kB in JSON, default **10000** = 0.0001 DOGE/kB; Core `-incrementalrelayfee`). Wallet `bumpfee` still raises the rate by at least 0.001 DOGE/kB, the same wallet increment Dogecoin Core uses.
 - **Miner floor**: blocks this node builds (`getblocktemplate`, solo `mine`, `generatetoaddress`) leave out a package that pays less than **0.01 DOGE/kB**, the same default as Core `-blockmintxfee`. A child that pays enough for itself and its unconfirmed parent can still get both mined. There is no `blockmintxfee` setting. Core also reserves 27 kB of each block for older coins regardless of fee. DogeGo does not have that area, so a low-fee tx that spends an old coin can stay out of a DogeGo block when Core might still include it.
-- **Standard transactions**: mainnet rejects non-standard txs. Reboot testnet relays and mines them, as Dogecoin Core does. Consensus checks, min relay, the soft dust fee, sigop limits, and script verification still apply on both networks. There is no `acceptnonstdtxn` setting.
+- **Standard transactions**: mainnet rejects non-standard txs. Reboot testnet relays and mines them, as Dogecoin Core does. Pay-to-pubkey is standard. A data output may carry a value. There is no 82-byte minimum size, because Dogecoin Core 1.14.9 has none. Consensus checks, min relay, the soft dust fee, sigop limits, and script verification still apply on both networks. There is no `acceptnonstdtxn` setting.
+- **Mempool size**: the pool is limited by `-maxmempool` (default 300 MB). There is no separate cap on the number of transactions. A second copy of a tx already in the pool is ignored. A replacement removes the original only after the replacement passes every check. Counts still differ from Core and from explorers: each node has its own mempool, and uptime, peers, fee filters, expiry, and which spend arrived first all change the number.
 - **Dust policy** (same three options as Dogecoin Core 1.14.6+; see [Dust policy](#dust-policy)):
   - **`harddustlimit`**: outputs below this are non-standard. Mainnet rejects the tx. Reboot testnet accepts non-standard txs, so this check is skipped there (koinu in JSON, default **100000** = 0.001 DOGE; CLI `-harddustlimit=0.001` in DOGE).
   - **`dustlimit`**: soft dust limit. Every spendable output below it adds this amount to the minimum relay fee (koinu in JSON, default **1000000** = 0.01 DOGE; CLI `-dustlimit=0.01`).
@@ -305,7 +307,7 @@ OP_RETURN outputs (including PQ commitments) are never dust. Example: sending **
 
 ## Live soak residue (operator-owned)
 
-Offline Core-parity slices for BIP152, P2P eclipse-pressure, mempool DAG packages, BIP125 PaysForRBF descendant conflict fees, **submitpackage CPFP**, utxo.cache crash quarantine, keypool fill-to-target, operator-cert e2e (incl. PQ), and HWI mocksigner are **code-complete**. Remaining green gates need `dogego-live` or a long local soak:
+Offline Core-parity slices for BIP152, P2P eclipse-pressure, mempool DAG packages, BIP125 replacement fees, **submitpackage CPFP**, utxo.cache crash quarantine, keypool fill-to-target, operator-cert e2e (incl. PQ), and HWI mocksigner are **code-complete**. Remaining green gates need `dogego-live` or a long local soak:
 
 | Gate | Command / script |
 |------|------------------|
@@ -468,7 +470,7 @@ Nothing installs until you click. There is no silent background Setup run on det
 
 Use **Settings → Services → Restart node** for config-only restarts without upgrading.
 
-**Publishing releases:** push a tag `v*` (for example `v0.1.3-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
+**Publishing releases:** push a tag `v*` (for example `v0.1.4-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
 
 After any upgrade, hard-refresh the browser (**Ctrl+Shift+R**) so the dashboard loads new static assets.
 

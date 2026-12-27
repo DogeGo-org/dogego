@@ -14,12 +14,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" href="/app.css?v=pos3" as="style" />
-  <link rel="preload" href="/app.js?v=pos3" as="script" />
+  <link rel="preload" href="/app.css?v=mpui2" as="style" />
+  <link rel="preload" href="/app.js?v=mpui2" as="script" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- display=block: never paint the ligature names ("search", "close") while the icon font loads. -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/app.css?v=pos3" />
+  <link rel="stylesheet" href="/app.css?v=mpui2" />
   <style>
     /* Show boot splash on first paint without hiding DOM shell */
     html.boot-pending { background: #0c0e12; }
@@ -1321,7 +1321,7 @@
         </nav>
 
         <div class="subpanel active" data-mp-panel="summary" role="tabpanel">
-          <div class="metric-row metric-row-modern">
+          <div class="metric-row metric-row-modern mp-kpi-row">
             <div class="metric-card metric-card-modern">
               <div class="metric-card-head">
                 <h3>Transactions
@@ -1371,8 +1371,8 @@
           </div>
           <div class="card card-wide mp-tx-card">
             <h2>Transaction size distribution</h2>
-            <p class="label" id="mp-hint">Sample of serialized sizes for transactions currently in the local mempool.</p>
-            <div class="metric-chart-wrap" id="mp-size-chart-wrap"><canvas id="chart-mempool-panel" class="metric-spark" height="120" aria-hidden="true"></canvas></div>
+            <p class="label" id="mp-hint">Virtual size buckets for every transaction currently in the local mempool.</p>
+            <div class="pulse-plot" id="mp-size-chart-wrap"><div class="pulse-plot-inner" id="chart-mempool-panel"></div></div>
             <p class="mp-tx-empty" id="mp-size-empty" hidden>No unconfirmed transactions in the local mempool yet.</p>
           </div>
         </div>
@@ -1387,9 +1387,17 @@
               <input type="search" class="rpc-filter-input" id="mp-tx-filter" placeholder="Filter by txid…" autocomplete="off" />
             </div>
             <p class="label">Click a row to open in BlockStep. In mempool is how long this node has held the tx. Hover a badge to see why it was set.</p>
-            <div class="table-scroll rpc-table-wrap">
+            <div class="table-scroll rpc-table-wrap" id="mp-tx-scroll">
               <table class="data" id="mp-tx-table">
-                <thead><tr><th>#</th><th>Txid</th><th>Flags</th><th>vsize</th><th>Fee</th><th>Fee rate</th><th>In mempool</th></tr></thead>
+                <thead><tr>
+                  <th><button type="button" class="mp-sort" data-mp-sort="index">#</button></th>
+                  <th><button type="button" class="mp-sort" data-mp-sort="txid">Txid</button></th>
+                  <th><button type="button" class="mp-sort" data-mp-sort="flags">Flags</button></th>
+                  <th><button type="button" class="mp-sort" data-mp-sort="vsize">vsize</button></th>
+                  <th>Fee</th>
+                  <th><button type="button" class="mp-sort" data-mp-sort="feerate">Fee rate</button></th>
+                  <th><button type="button" class="mp-sort" data-mp-sort="time">In mempool</button></th>
+                </tr></thead>
                 <tbody id="mp-tx-body"><tr><td colspan="7" data-doge-wait data-doge-wait-compact data-doge-wait-msg="Loading mempool transactions…"></td></tr></tbody>
               </table>
             </div>
@@ -1397,7 +1405,7 @@
         </div>
 
         <div class="subpanel" data-mp-panel="policy" role="tabpanel" hidden>
-          <div class="metric-row metric-row-modern">
+          <div class="metric-row metric-row-modern mp-kpi-row">
             <div class="metric-card metric-card-modern">
               <div class="metric-card-head"><h3>Config min relay</h3><div class="stat stat-sm" id="mp-config-minrelay">...</div></div>
               <p class="label">-minrelaytxfee</p>
@@ -3767,4 +3775,4 @@
   <script defer src="/wallet_tools.js?v=report2"></script>
   <script defer src="/section-help.js?v=sectionhelp2"></script>
   <script defer src="/settings_lists.js?v=lists1"></script>
-  <script defer src="/app.js?v=pos3"></script>
+  <script defer src="/app.js?v=mpui2"></script>

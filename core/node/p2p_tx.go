@@ -114,7 +114,7 @@ func HandleInboundTxAdmissionFailure(pl []byte, peerAddr string, mw *MsgWriter, 
 	if err == nil || errors.Is(err, ErrWitnessTxRejected) || errors.Is(err, consensus.ErrOrphanTx) {
 		return
 	}
-	if errors.Is(err, consensus.ErrSpendInMempool) || errors.Is(err, consensus.ErrSpendOnChain) || errors.Is(err, consensus.ErrTxAlreadyInBlock) || errors.Is(err, consensus.ErrNodeSyncing) {
+	if errors.Is(err, consensus.ErrTxInMempool) || errors.Is(err, consensus.ErrSpendInMempool) || errors.Is(err, consensus.ErrSpendOnChain) || errors.Is(err, consensus.ErrTxAlreadyInBlock) || errors.Is(err, consensus.ErrNodeSyncing) {
 		return
 	}
 	var hash [32]byte

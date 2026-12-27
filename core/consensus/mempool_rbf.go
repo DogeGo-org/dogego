@@ -6,6 +6,7 @@
 package consensus
 
 import (
+	"errors"
 	"fmt"
 
 	"dogego/wire"
@@ -19,18 +20,20 @@ type MempoolRBFPool interface {
 	GetRawByTxID(rpcTxid string) ([]byte, error)
 }
 
-// MempoolRBFFeePackagePool extends RBF with conflict-set (descendant package) fee aggregation (Core PaysForRBF).
-type MempoolRBFFeePackagePool interface {
-	MempoolRBFPool
-	ConflictPackageFeeSize(displayTxid string, feesKoinu map[string]int64, sizes map[string]int) (fee int64, size int, ok bool)
-	RawMemPoolTxIDs() ([]string, error)
-	BuildMempoolSizes() (map[string]int, error)
-}
-
 // MempoolRBFGraphPool adds descendant counts for BIP125 package limits.
 type MempoolRBFGraphPool interface {
 	MempoolRBFPool
 	MempoolDescendantCount(displayTxid string) (int, error)
+}
+
+// mempoolDescendantLister and mempoolAncestorLister are optional pool features used to
+// price the whole eviction set and to spot replacements that spend what they evict.
+type mempoolDescendantLister interface {
+	MempoolDescendantTxIDs(displayTxid string) ([]string, error)
+}
+
+type mempoolAncestorLister interface {
+	AdmissionAncestorTxIDs(tx *wire.Tx) ([]string, error)
 }
 
 // ErrRBFInsufficientFee is returned when a replacement pays less than a conflicting mempool tx.
@@ -49,14 +52,33 @@ var ErrRBFTooManyConflicts = fmt.Errorf("consensus: BIP125 replacement conflicts
 // directly conflicting transaction (BIP125 rule 2).
 var ErrRBFNewUnconfirmedInput = fmt.Errorf("consensus: BIP125 replacement adds a new unconfirmed input")
 
+// ErrSpendsConflictingTx is returned when a replacement spends an output of a tx it would evict.
+var ErrSpendsConflictingTx = fmt.Errorf("consensus: bad-txns-spends-conflicting-tx")
+
 // MaxRBFReplacementCandidates matches Core MAX_REPLACEMENT_CANDIDATES (BIP125 rule 5).
 const MaxRBFReplacementCandidates = 100
 
-// TryResolveMempoolRBFConflicts removes conflict clusters when the candidate pays a higher package fee rate.
-// Unless fullRBF is true, every conflict must signal BIP125 replaceability via nSequence.
+// TryResolveMempoolRBFConflicts removes the conflicts of tx when it satisfies the replacement
+// rules. Admission calls it only after signatures and all other checks have passed.
 func TryResolveMempoolRBFConflicts(tx *wire.Tx, pool MempoolRBFPool, view PrevOutView, fullRBF bool) error {
+	conflicts, err := planMempoolRBF(tx, pool, view, fullRBF)
+	if err != nil {
+		return err
+	}
+	for _, id := range conflicts {
+		// A conflict may already be gone as a descendant of another conflict.
+		_, _ = pool.RemoveCluster(id)
+	}
+	return nil
+}
+
+// planMempoolRBF applies the Core replacement rules (AcceptToMemoryPoolWorker) and returns the
+// directly conflicting txids, or none when nothing conflicts. It never changes the pool, so a
+// replacement that later fails a fee, maturity or signature check cannot push out a valid tx.
+// Unless fullRBF is true, every conflict must signal BIP125 replaceability via nSequence.
+func planMempoolRBF(tx *wire.Tx, pool MempoolRBFPool, view PrevOutView, fullRBF bool) ([]string, error) {
 	if tx == nil || pool == nil {
-		return fmt.Errorf("consensus: nil tx or pool")
+		return nil, fmt.Errorf("consensus: nil tx or pool")
 	}
 	conflicts := make(map[string]struct{})
 	for i := range tx.Vin {
@@ -64,109 +86,109 @@ func TryResolveMempoolRBFConflicts(tx *wire.Tx, pool MempoolRBFPool, view PrevOu
 		if IsNullOutpoint(in) {
 			continue
 		}
-		spender := pool.SpenderOfOutpoint(txidDisplayFromLE(in.PrevHash), in.PrevIdx)
-		if spender != "" {
+		if spender := pool.SpenderOfOutpoint(txidDisplayFromLE(in.PrevHash), in.PrevIdx); spender != "" {
 			conflicts[spender] = struct{}{}
 		}
 	}
 	if len(conflicts) == 0 {
-		return fmt.Errorf("consensus: no mempool spender for RBF")
+		return nil, nil
 	}
-	if !fullRBF {
-		for spender := range conflicts {
-			raw, err := pool.GetRawByTxID(spender)
-			if err != nil {
-				return ErrRBFNotReplaceable
-			}
-			old, err := wire.DeserializeTx(raw)
-			if err != nil {
-				return ErrRBFNotReplaceable
-			}
-			if !wire.IsBIP125Replaceable(old) {
-				return fmt.Errorf("%w (%s)", ErrRBFNotReplaceable, spender)
+	pooled := func(id string) (*wire.Tx, error) {
+		raw, err := pool.GetRawByTxID(id)
+		if err != nil {
+			return nil, err
+		}
+		return wire.DeserializeTx(raw)
+	}
+	direct := make(map[string]*wire.Tx, len(conflicts))
+	for id := range conflicts {
+		old, err := pooled(id)
+		if err != nil {
+			return nil, ErrRBFNotReplaceable
+		}
+		if !fullRBF && !wire.IsBIP125Replaceable(old) {
+			return nil, fmt.Errorf("%w (%s)", ErrRBFNotReplaceable, id)
+		}
+		direct[id] = old
+	}
+	if lister, ok := pool.(mempoolAncestorLister); ok {
+		ancestors, err := lister.AdmissionAncestorTxIDs(tx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ancestors {
+			if _, bad := conflicts[id]; bad {
+				return nil, fmt.Errorf("%w (%s)", ErrSpendsConflictingTx, id)
 			}
 		}
 	}
 	if graphPool, ok := pool.(MempoolRBFGraphPool); ok {
-		if n, err := graphPool.MempoolDescendantCount(txidDisplayFromLE(tx.TxHash())); err == nil && n > DefaultMaxMempoolDescendants {
-			return fmt.Errorf("%w (%d)", ErrRBFTxTooManyDescendants, n)
-		}
-		for spender := range conflicts {
-			if n, err := graphPool.MempoolDescendantCount(spender); err == nil && n > DefaultMaxMempoolDescendants {
-				return fmt.Errorf("%w (conflict %s has %d)", ErrRBFTxTooManyDescendants, spender, n)
+		for id := range conflicts {
+			if n, err := graphPool.MempoolDescendantCount(id); err == nil && n > DefaultMaxMempoolDescendants {
+				return nil, fmt.Errorf("%w (conflict %s has %d)", ErrRBFTxTooManyDescendants, id, n)
 			}
 		}
 		// BIP125 rule 5: total original transactions replaced (conflicts + their descendants) <= 100.
 		if err := checkRBFConflictCount(conflicts, graphPool); err != nil {
-			return err
+			return nil, err
 		}
+	}
+	if err := checkRBFNoNewUnconfirmedInputs(tx, direct, pool); err != nil {
+		return nil, err
 	}
 
-	// BIP125 rule 2: a replacement may only spend an unconfirmed input that a directly
-	// conflicting transaction also spends; adding a brand-new unconfirmed parent is rejected.
-	if err := checkRBFNoNewUnconfirmedInputs(tx, conflicts, pool, view); err != nil {
-		return err
-	}
 	newFee, err := TxFee(tx, view)
-	if err != nil || newFee < 0 {
-		return ErrRBFInsufficientFee
+	if errors.Is(err, ErrMissingPrevout) {
+		return nil, err
 	}
-	newSz := len(tx.SerializeForHash())
-	if newSz <= 0 {
-		return ErrRBFInsufficientFee
+	newSize := int64(len(tx.SerializeForHash()))
+	if err != nil || newFee < 0 || newSize <= 0 {
+		return nil, ErrRBFInsufficientFee
 	}
-	newPkgFee, newPkgSize := newFee, newSz
-	var fees map[string]int64
-	var sizes map[string]int
-	if pkgPool, ok := pool.(MempoolRBFFeePackagePool); ok {
-		fees, sizes = rbfFeeMaps(pkgPool, view)
-		if f, s, ok := replacementPackageFeeSize(tx, pkgPool, fees, sizes); ok && s > 0 && f > 0 {
-			newPkgFee, newPkgSize = f, s
-		}
-	}
-	var totalConflictFees int64
-	var totalConflictSize int
-	for spender := range conflicts {
-		raw, err := pool.GetRawByTxID(spender)
-		if err != nil {
-			return ErrRBFNotReplaceable
-		}
-		old, err := wire.DeserializeTx(raw)
-		if err != nil {
-			return ErrRBFNotReplaceable
-		}
-		if pkgPool, ok := pool.(MempoolRBFFeePackagePool); ok && fees != nil && sizes != nil {
-			if f, s, ok := pkgPool.ConflictPackageFeeSize(spender, fees, sizes); ok && s > 0 {
-				totalConflictFees += f
-				totalConflictSize += s
-				continue
-			}
-		}
+	// The replacement is judged on its own fee. Counting its unconfirmed parents let a
+	// replacement pass without paying more than the tx it evicts.
+	newRate := newFee * 1000 / newSize
+	replaced := make(map[string]struct{}, len(direct))
+	for id, old := range direct {
 		oldFee, err := TxFee(old, view)
 		if err != nil || oldFee < 0 {
-			return ErrRBFInsufficientFee
+			return nil, ErrRBFInsufficientFee
 		}
-		totalConflictFees += oldFee
-		totalConflictSize += len(old.SerializeForHash())
-	}
-	if totalConflictSize <= 0 {
-		totalConflictSize = newPkgSize
-	}
-	minNewFee := totalConflictFees + FeeForSize(IncrementalRelayFeePerKB(), newPkgSize)
-	if newPkgFee < minNewFee {
-		return fmt.Errorf("%w: need %d koinu, have %d", ErrRBFInsufficientFee, minNewFee, newPkgFee)
-	}
-	newRate := newPkgFee * 1000 / int64(newPkgSize)
-	confRate := totalConflictFees * 1000 / int64(totalConflictSize)
-	if newRate <= confRate {
-		return fmt.Errorf("%w: package rate %d <= conflict %d", ErrRBFInsufficientFee, newRate, confRate)
-	}
-	for spender := range conflicts {
-		if _, err := pool.RemoveCluster(spender); err != nil {
-			return err
+		if oldRate := oldFee * 1000 / int64(len(old.SerializeForHash())); newRate <= oldRate {
+			return nil, fmt.Errorf("%w: feerate %d <= conflict %d", ErrRBFInsufficientFee, newRate, oldRate)
+		}
+		replaced[id] = struct{}{}
+		if lister, ok := pool.(mempoolDescendantLister); ok {
+			desc, err := lister.MempoolDescendantTxIDs(id)
+			if err != nil {
+				return nil, ErrRBFInsufficientFee
+			}
+			for _, d := range desc {
+				replaced[d] = struct{}{}
+			}
 		}
 	}
-	return nil
+	// A tx that descends from two conflicts is evicted once, so it is charged once.
+	var replacedFees int64
+	for id := range replaced {
+		old, err := pooled(id)
+		if err != nil {
+			continue // left the pool meanwhile
+		}
+		fee, err := TxFee(old, view)
+		if err != nil || fee < 0 {
+			return nil, ErrRBFInsufficientFee
+		}
+		replacedFees += fee
+	}
+	if need := replacedFees + FeeForSize(IncrementalRelayFeePerKB(), int(newSize)); newFee < need {
+		return nil, fmt.Errorf("%w: need %d koinu, have %d", ErrRBFInsufficientFee, need, newFee)
+	}
+	out := make([]string, 0, len(direct))
+	for id := range direct {
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 // checkRBFConflictCount enforces BIP125 rule 5: the number of original transactions to be
@@ -185,140 +207,28 @@ func checkRBFConflictCount(conflicts map[string]struct{}, graphPool MempoolRBFGr
 	return nil
 }
 
-// checkRBFNoNewUnconfirmedInputs enforces BIP125 rule 2: every unconfirmed input the replacement
-// spends must also have been spent by one of the directly conflicting transactions. An input is
-// treated as unconfirmed when its prevout transaction is itself present in the mempool (raw lookup
-// succeeds) rather than confirmed on-chain.
-func checkRBFNoNewUnconfirmedInputs(tx *wire.Tx, conflicts map[string]struct{}, pool MempoolRBFPool, view PrevOutView) error {
-	conflictInputs := conflictSpentOutpoints(conflicts, pool)
+// checkRBFNoNewUnconfirmedInputs enforces BIP125 rule 2 the way Core does: an input from a
+// pooled parent is allowed only when a direct conflict spends the same parent transaction
+// (any output of it, Core setConflictsParents).
+func checkRBFNoNewUnconfirmedInputs(tx *wire.Tx, direct map[string]*wire.Tx, pool MempoolRBFPool) error {
+	parents := make(map[[32]byte]struct{})
+	for _, old := range direct {
+		for i := range old.Vin {
+			parents[old.Vin[i].PrevHash] = struct{}{}
+		}
+	}
 	for i := range tx.Vin {
 		in := &tx.Vin[i]
 		if IsNullOutpoint(in) {
 			continue
 		}
-		parentID := txidDisplayFromLE(in.PrevHash)
-		if raw, err := pool.GetRawByTxID(parentID); err != nil || len(raw) == 0 {
-			continue // confirmed input (or unknown) - not covered by rule 2
+		if _, ok := parents[in.PrevHash]; ok {
+			continue
 		}
-		key := rpcOutpointKey(parentID, in.PrevIdx)
-		if _, ok := conflictInputs[key]; !ok {
-			return fmt.Errorf("%w (%s)", ErrRBFNewUnconfirmedInput, key)
+		parentID := txidDisplayFromLE(in.PrevHash)
+		if raw, err := pool.GetRawByTxID(parentID); err == nil && len(raw) > 0 {
+			return fmt.Errorf("%w (%s)", ErrRBFNewUnconfirmedInput, rpcOutpointKey(parentID, in.PrevIdx))
 		}
 	}
 	return nil
-}
-
-// conflictSpentOutpoints collects every outpoint spent by the directly conflicting transactions.
-func conflictSpentOutpoints(conflicts map[string]struct{}, pool MempoolRBFPool) map[string]struct{} {
-	out := make(map[string]struct{})
-	for spender := range conflicts {
-		raw, err := pool.GetRawByTxID(spender)
-		if err != nil || len(raw) == 0 {
-			continue
-		}
-		old, err := wire.DeserializeTx(raw)
-		if err != nil {
-			continue
-		}
-		for i := range old.Vin {
-			in := &old.Vin[i]
-			if IsNullOutpoint(in) {
-				continue
-			}
-			out[rpcOutpointKey(txidDisplayFromLE(in.PrevHash), in.PrevIdx)] = struct{}{}
-		}
-	}
-	return out
-}
-
-func rbfFeeMaps(pool MempoolRBFFeePackagePool, view PrevOutView) (map[string]int64, map[string]int) {
-	fees := make(map[string]int64)
-	if view == nil {
-		return fees, nil
-	}
-	ids, err := pool.RawMemPoolTxIDs()
-	if err != nil {
-		return fees, nil
-	}
-	for _, id := range ids {
-		raw, err := pool.GetRawByTxID(id)
-		if err != nil {
-			continue
-		}
-		old, err := wire.DeserializeTx(raw)
-		if err != nil {
-			continue
-		}
-		fee, err := TxFee(old, view)
-		if err != nil || fee < 0 {
-			continue
-		}
-		fees[id] = fee
-	}
-	sizes, _ := pool.BuildMempoolSizes()
-	return fees, sizes
-}
-
-// replacementPackageFeeSize sums fees/sizes for tx plus in-mempool parents (replacement package).
-func replacementPackageFeeSize(tx *wire.Tx, pool MempoolRBFFeePackagePool, fees map[string]int64, sizes map[string]int) (int64, int, bool) {
-	if tx == nil {
-		return 0, 0, false
-	}
-	seed := txidDisplayFromLE(tx.TxHash())
-	pkgFees := fees[seed]
-	pkgSize := sizes[seed]
-	if pkgSize == 0 {
-		pkgSize = len(tx.SerializeForHash())
-	}
-	seen := map[string]struct{}{seed: {}}
-	stack := make([]string, 0, 4)
-	for _, in := range tx.Vin {
-		if IsNullOutpoint(&in) {
-			continue
-		}
-		pid := txidDisplayFromLE(in.PrevHash)
-		if _, ok := fees[pid]; !ok {
-			continue
-		}
-		if _, dup := seen[pid]; dup {
-			continue
-		}
-		stack = append(stack, pid)
-	}
-	for len(stack) > 0 {
-		cur := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		if _, ok := seen[cur]; ok {
-			continue
-		}
-		seen[cur] = struct{}{}
-		pkgFees += fees[cur]
-		if sz, ok := sizes[cur]; ok {
-			pkgSize += sz
-		}
-		raw, err := pool.GetRawByTxID(cur)
-		if err != nil {
-			continue
-		}
-		parent, err := wire.DeserializeTx(raw)
-		if err != nil {
-			continue
-		}
-		for _, in := range parent.Vin {
-			if IsNullOutpoint(&in) {
-				continue
-			}
-			pid := txidDisplayFromLE(in.PrevHash)
-			if _, ok := fees[pid]; !ok {
-				continue
-			}
-			if _, dup := seen[pid]; !dup {
-				stack = append(stack, pid)
-			}
-		}
-	}
-	if pkgSize <= 0 {
-		return 0, 0, false
-	}
-	return pkgFees, pkgSize, true
 }

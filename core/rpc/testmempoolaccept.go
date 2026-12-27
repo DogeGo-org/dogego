@@ -97,7 +97,8 @@ func testOneMempoolAccept(pool *mempool.Pool, txIndex *store.TxIndex, blocks *st
 	}
 	if !allowUnverified {
 		adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
-		if err := acceptMempoolTxRPC(raw, tx, pool, paths, adm); err != nil {
+		// Dry run. AcceptMempoolTxWithOrphans would add the tx and could evict a replacement.
+		if err := consensus.CheckMempoolTxAdmission(tx, adm); err != nil {
 			res["reject-reason"] = consensus.MempoolRejectReason(err)
 			return res
 		}

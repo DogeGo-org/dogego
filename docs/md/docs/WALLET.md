@@ -13,6 +13,11 @@ DogeGo ships a **built-in HD wallet** (`wallet.json` per network). It is **not**
 - Default: wallet on for mainnet and testnet unless `-nowallet` or config disables it.
 - File: `<datadir>/<network>/wallet.json` (BIP44 coin type **3**).
 - Encryption: `encryptwallet`, `walletpassphrase`, `walletlock` - format is DogeGo-specific ([OPERATOR.md](OPERATOR.md)).
+- Headless start creates `wallet.json` without a passphrase unless you encrypt it. The node logs a warning when it creates that file. On mainnet it also warns on later starts while the wallet is still unencrypted. Encrypt the wallet before storing funds.
+- Key rotation saves the new seed before it shows the new address. Cancel keeps that seed until Finalize succeeds. Finalize uses the same address that was shown for the sweep, including on a wallet that still uses the older BIP32 step. After Finalize, DogeGo starts a full rescan so the new addresses are found.
+- A plaintext backup is checked against the stored address. A changed seed is refused. An HD backup without the seed is refused. Keep encrypted backups.
+- If `wallet.json` is missing but `wallet.db` or another wallet file is still there, DogeGo refuses to create a new empty wallet. Restore a backup.
+- Restoring an older backup starts a full rescan from block 0 and extends the HD lookahead when later addresses were used.
 - Optional two-factor authentication (TOTP) on top of the passphrase: see [Two-factor authentication](#two-factor-authentication-totp) below.
 
 ## Two-factor authentication (TOTP)
@@ -67,7 +72,7 @@ The amount counts what leaves the wallet: outputs to addresses this wallet does 
 | Inspect before import | `dogego_probewalletdat` | Dry-run: `encrypted`, `encrypted_keys`, `pool_count`, `pool_pubkeys`, `pool_entries` (index+pubkey + `spends_key_matched`), `pool_keys_matched`, `pool_keys_unmatched`, `pool_unmatched_entries`, `pool_unmatched_hint`, `pool_index_min`/`pool_index_max`, `pool_indices_replayed` (false on probe; true after import when matched HD pubkeys replay), `needs_passphrase`, key/watch counts, `can_import` |
 | External signer | `enumeratesigners`, `signerdisplayaddress` | Requires `signer_cmd` in config (e.g. HWI `--stdin`) |
 | Rescan | `rescan` | SyncUtxo + block scan for scripts |
-| Backup | `backupwallet`, Receive / Settings download | Copies `wallet.json`, including family, checks, multisig, and the authenticator when 2FA is on. Restore loads that file immediately; restart so balances rescan. `dumpwallet` is a separate WIF text dump |
+| Backup | `backupwallet`, Receive / Settings download | Copies `wallet.json`, including family, checks, multisig, and the authenticator when 2FA is on. Restore loads that file immediately and starts a full rescan from block 0. `dumpwallet` is a separate WIF text dump |
 | Simulate | `simulaterawtransaction` | Balance delta for raw hex txs |
 | Write a Check | Wallet → Write a Check, `POST /api/wallet/checks` | Time-locked P2SH. Funding uses Send (`POST /api/wallet/send`), then `POST /api/wallet/checks/fund` stores the txid. Cash-out WIF stays with wallet secrets |
 | Family Mode | Wallet → Family Mode, `GET /api/wallet/family/qr` | Member on `m/44'/3'/0'/3/index`. QR is a Dogecoin xprv for DogecoinWallet.org, derived only while unlocked |

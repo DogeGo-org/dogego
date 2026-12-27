@@ -25,12 +25,12 @@ func marginalChainWorkThreshold(displaced *big.Int) *big.Int {
 }
 
 // shouldDeferMarginalReorg reports whether a fork with higher but tiny chain-work advantage should wait for more headers.
+// Core switches as soon as the competing chain has more work, so this always returns false.
 func shouldDeferMarginalReorg(incoming, displaced *big.Int, precious bool) bool {
-	if precious || incoming == nil || displaced == nil || incoming.Cmp(displaced) <= 0 {
-		return false
-	}
-	delta := new(big.Int).Sub(incoming, displaced)
-	return delta.Cmp(marginalChainWorkThreshold(displaced)) < 0
+	_ = incoming
+	_ = displaced
+	_ = precious
+	return false
 }
 
 func marginalReorgErr(incoming, displaced *big.Int) error {

@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"dogego/chain"
 )
 
 // ValidateWalletBackupJSON checks that data is a DogeGo wallet.json backup
@@ -29,7 +31,10 @@ func ValidateWalletBackupJSON(data []byte) error {
 		}
 		return nil
 	}
-	return plaintextBackupSpendKeys(&df)
+	if err := plaintextBackupSpendKeys(&df); err != nil {
+		return err
+	}
+	return plaintextBackupSeedMatchesAddress(&df)
 }
 
 func backupHex(s string, minLen, maxLen int) bool {
@@ -54,6 +59,8 @@ func plaintextBackupSpendKeys(df *diskFile) error {
 			return fmt.Errorf("wallet backup has a bad HD seed")
 		}
 		have = true
+	} else if df.WalletFormat == "hd" || df.HDExternalNext > 0 || df.HDChangeNext > 0 || len(df.HDKeypool) > 0 || len(df.HDChangeKeypool) > 0 {
+		return fmt.Errorf("wallet backup is missing the HD seed")
 	}
 	for _, k := range df.ExtraPrivkeysHex {
 		if strings.TrimSpace(k) == "" {
@@ -75,6 +82,37 @@ func plaintextBackupSpendKeys(df *diskFile) error {
 	}
 	if !have {
 		return fmt.Errorf("wallet backup has no spend keys")
+	}
+	return nil
+}
+
+func plaintextBackupSeedMatchesAddress(df *diskFile) error {
+	if df == nil {
+		return nil
+	}
+	seedHex := strings.TrimSpace(df.HDSeedHex)
+	addr := strings.TrimSpace(df.Address)
+	if seedHex == "" || addr == "" {
+		return nil
+	}
+	seed, err := hex.DecodeString(strings.TrimPrefix(strings.ToLower(seedHex), "0x"))
+	if err != nil || len(seed) < 16 || len(seed) > 64 {
+		return fmt.Errorf("wallet backup has a bad HD seed")
+	}
+	ver, _, err := chain.Base58CheckDecode(addr)
+	if err != nil {
+		return fmt.Errorf("wallet backup address does not match the HD seed")
+	}
+	standard, err := deriveHDAtMode(seed, ver, bip44ReceivePath(0, 0), false)
+	if err != nil {
+		return err
+	}
+	legacy, err := deriveHDAtMode(seed, ver, bip44ReceivePath(0, 0), true)
+	if err != nil {
+		return err
+	}
+	if standard.Addr != addr && legacy.Addr != addr {
+		return fmt.Errorf("wallet backup address does not match the HD seed")
 	}
 	return nil
 }
@@ -115,6 +153,28 @@ func CheckBackupUnlock(data []byte, passphrase string) error {
 	}
 	if err := validateOpenedSecrets(sec); err != nil {
 		return err
+	}
+	addr := strings.TrimSpace(df.Address)
+	if addr != "" && strings.TrimSpace(sec.HDSeedHex) != "" {
+		seed, err := hex.DecodeString(stringsTrimHex(sec.HDSeedHex))
+		if err != nil || len(seed) < 16 {
+			return fmt.Errorf("encrypted backup did not open: bad HD seed")
+		}
+		ver, _, err := chain.Base58CheckDecode(addr)
+		if err != nil {
+			return fmt.Errorf("encrypted backup address does not match the HD seed")
+		}
+		standard, err := deriveHDAtMode(seed, ver, bip44ReceivePath(0, 0), false)
+		if err != nil {
+			return err
+		}
+		legacy, err := deriveHDAtMode(seed, ver, bip44ReceivePath(0, 0), true)
+		if err != nil {
+			return err
+		}
+		if standard.Addr != addr && legacy.Addr != addr {
+			return fmt.Errorf("encrypted backup address does not match the HD seed")
+		}
 	}
 	return nil
 }

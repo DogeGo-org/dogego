@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -162,8 +163,25 @@ type diskFile struct {
 	PqSendCounter        uint64                   `json:"pq_send_counter,omitempty"`
 	PqKeys               map[string]pqKeyPairJSON `json:"pq_keys,omitempty"`
 	ImportedDescriptors  []importedDescJSON       `json:"imported_descriptors,omitempty"`
+	RotatePendingSeedHex string                   `json:"rotate_pending_seed_hex,omitempty"`
+	RotatePendingAddr    string                   `json:"rotate_pending_addr,omitempty"`
 	// DogegoTwoFA is present only in a downloaded backup bundle. saveLocked never sets it.
 	DogegoTwoFA json.RawMessage `json:"dogego_twofa,omitempty"`
+}
+
+func missingWalletLeftovers(walletPath string) string {
+	dir := filepath.Dir(walletPath)
+	for _, name := range []string{"wallet.db", "wallet_2fa.json"} {
+		p := filepath.Join(dir, name)
+		if st, err := os.Stat(p); err == nil && (st.IsDir() || st.Size() > 0) {
+			return name
+		}
+	}
+	matches, _ := filepath.Glob(walletPath + ".pre-rotate-*")
+	if len(matches) > 0 {
+		return filepath.Base(matches[0])
+	}
+	return ""
 }
 
 // LoadOrCreate opens path or creates a new random key (P2PKH for addrVer).
@@ -173,6 +191,9 @@ func LoadOrCreate(path string, addrVer byte) (*Disk, error) {
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return nil, err
+		}
+		if leftover := missingWalletLeftovers(path); leftover != "" {
+			return nil, fmt.Errorf("wallet.json is missing but %s is still present; restore a wallet backup instead of creating a new wallet", leftover)
 		}
 		if err := w.initHDLocked(); err != nil {
 			return nil, err
@@ -237,6 +258,25 @@ func (w *Disk) loadFromBytes(b []byte) error {
 		w.loadScannedTx(df.ScannedTxs)
 		w.loadOwnedCoins(df.OwnedCoins)
 		w.ownedSeeded = ownedSeedCurrent(df)
+		if err := w.loadRotationLocked(df, ""); err != nil {
+			return err
+		}
+		// The stored address is only a hint while locked. If it is not one of
+		// the saved public scripts, show the first saved receive script instead.
+		if len(w.hdPubScripts) > 0 {
+			found := false
+			for _, pk := range w.hdPubScripts {
+				if chain.ScriptPubKeyAddress(pk, w.addrVer, 0) == w.addr {
+					found = true
+					break
+				}
+			}
+			if !found {
+				if a := chain.ScriptPubKeyAddress(w.hdPubScripts[0], w.addrVer, 0); a != "" {
+					w.addr = a
+				}
+			}
+		}
 		return nil
 	}
 	w.loadPQFromDisk(df)
@@ -255,7 +295,14 @@ func (w *Disk) loadFromBytes(b []byte) error {
 	w.loadScannedTx(df.ScannedTxs)
 	w.loadOwnedCoins(df.OwnedCoins)
 	w.ownedSeeded = ownedSeedCurrent(df)
-	if w.ensureImportedLookaheadLocked() {
+	if err := w.loadRotationLocked(df, df.RotatePendingSeedHex); err != nil {
+		return err
+	}
+	changed := w.ensureImportedLookaheadLocked()
+	if w.ensurePrimaryLookaheadLocked() {
+		changed = true
+	}
+	if changed {
 		_ = w.saveLocked()
 	}
 	_ = w.EnsurePQReady()
@@ -368,6 +415,7 @@ func (w *Disk) saveLocked() error {
 	df := diskFile{PayTxFee: w.payTxFee}
 	if !w.encrypted {
 		df.PrivKeyHex = hex.EncodeToString(w.priv.Serialize())
+		df.Address = w.addr
 	}
 	for _, pk := range w.watchScripts {
 		df.WatchScripts = append(df.WatchScripts, hex.EncodeToString(pk))
@@ -494,6 +542,7 @@ func (w *Disk) saveLocked() error {
 	if rows := w.importedDescToDisk(); len(rows) > 0 {
 		df.ImportedDescriptors = rows
 	}
+	w.writeRotationLocked(&df)
 	if len(w.scannedTx) > 0 {
 		df.ScannedTxs = w.scannedTxToDisk()
 	}
@@ -508,7 +557,7 @@ func (w *Disk) saveLocked() error {
 		return err
 	}
 	tmp := w.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	if err := writeFileSync(tmp, b, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, w.path)

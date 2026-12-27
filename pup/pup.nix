@@ -10,6 +10,7 @@
 #
 # DogeBox proxies from a private IP: set DOGEGO_TRUST_PRIVATE_CLIENTS=1 so setup
 # wallet-backup and other loopback-gated APIs accept the proxy (else 403).
+# Set a dashboard PIN first. Private clients count as local only after that PIN session.
 # Force webui=$DBX_PUP_IP:2013 in conf + CLI (wizard defaults to localhost and
 # would break the proxy right after first setup until container restart).
 # DOGEGO_HEADLESS=1 / -tray=false avoid desktop tray/DBus noise in the pup.
@@ -25,7 +26,7 @@
 let
   src = pkgs.fetchgit {
     url = "https://github.com/dogego-org/dogego.git";
-    # v0.1.3 source lives in core/. After that commit is on dogego-org/dogego,
+    # v0.1.4 source lives in core/. After that commit is on dogego-org/dogego,
     # set rev to it and replace hash (and goModules outputHash below) from the
     # Nix "got: sha256-..." mismatch. The rev below is the previous pin and
     # will not match this pup until that refresh.
@@ -72,7 +73,7 @@ let
 
   dogego_bin = pkgs.stdenv.mkDerivation {
     pname = "dogego";
-    version = "0.1.3";
+    version = "0.1.4";
     inherit src;
 
     nativeBuildInputs = [ pkgs.go_1_24 ];
@@ -191,7 +192,7 @@ PY
 
   monitor = pkgs.stdenv.mkDerivation {
     pname = "dogego-monitor";
-    version = "0.1.3";
+    version = "0.1.4";
     src = ./monitor;
     nativeBuildInputs = [ pkgs.go_1_24 ];
     dontConfigure = true;

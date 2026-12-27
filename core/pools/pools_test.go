@@ -26,6 +26,10 @@ func TestPrintableTextKeepsTagsDropsNoise(t *testing.T) {
 	if n, _ := PoolForTag(PrintableText(emoji)); n != "F2Pool" {
 		t.Fatalf("emoji tag → %q", n)
 	}
+	long := append([]byte{0x03, 0x12, 0x34, 0x56}, []byte(" 9GoodLuckyBoom")...)
+	if n, tag := PoolForTag(PrintableText(long)); n != "LongPool" || tag != "9goodluckyboom" {
+		t.Fatalf("longpool tag → %q %q", n, tag)
+	}
 }
 
 func TestIdentifyCoinbaseByAddressAndTag(t *testing.T) {
@@ -91,6 +95,7 @@ func TestKnownPayoutAddressesSoloPoolAndLitecoinPool(t *testing.T) {
 		{"D6ky4yKHHtovSQ56JwkiYbHcdbuf94Mko6", "LuxxPool"},
 		{"DEFnXEd7mkqi6Pn81ytshqupbX2JF9xiqx", "Hash700"},
 		{"DA8T57DUuUjrMTQUG6Ax9BuKNxeo6HXkbk", "LSoftware DMCC"},
+		{"DAzPR5eUwghPZPo6Ut8LSdgXsYiPvcjksn", "LongPool"},
 	}
 	for _, c := range cases {
 		ver, h160, err := chain.Base58CheckDecode(c.addr)

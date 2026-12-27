@@ -274,3 +274,21 @@ func attachMempoolWalletFlags(cfg StartConfig, out map[string]any) {
 		}
 	}
 }
+
+func walletMempoolRoles(cfg StartConfig) map[string]string {
+	roles := map[string]string{}
+	for _, r := range walletMempoolEffect(cfg).rows {
+		id := strings.ToLower(strings.TrimSpace(r.TxID))
+		if id == "" {
+			continue
+		}
+		if r.Category == "send" {
+			roles[id] = "sent"
+			continue
+		}
+		if r.Category == "receive" && roles[id] != "sent" {
+			roles[id] = "received"
+		}
+	}
+	return roles
+}

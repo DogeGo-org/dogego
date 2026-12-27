@@ -69,7 +69,7 @@ Track documentation work in **ROADMAP.md → Phase 12 - Documentation & integrat
 
 ## For contributors
 
-- **[CREDITS.md](CREDITS.md)** - Dogecoin Foundation thanks, Dogecoin Core, Bitcoin Core, and the libraries DogeGo uses
+- **[CREDITS.md](CREDITS.md)** - Dogecoin Foundation thanks, Dogecoin Core, Bitcoin Core, libraries DogeGo uses, and community code review
 - **[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)** - repo layout, packages, tests, how to add RPC/consensus
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** - third-party modules, C libraries, and online services, and which package needs each one
 - **[CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md)** - mainnet / reboot testnet / seeds / DNS / genesis (not one file; full map)

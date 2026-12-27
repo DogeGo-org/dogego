@@ -95,6 +95,12 @@ func encodeScriptNum(n int64) []byte {
 	if n == 0 {
 		return []byte{0x00}
 	}
+	if n == -1 {
+		return []byte{0x4f}
+	}
+	if n >= 1 && n <= 16 {
+		return []byte{byte(0x50 + n)}
+	}
 	raw := scriptNumRawBytes(n)
 	if len(raw) <= 75 {
 		out := make([]byte, 1+len(raw))

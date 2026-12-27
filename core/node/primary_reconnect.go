@@ -24,13 +24,13 @@ const (
 
 // PrimaryRedialOpts configures primary peer reconnection after a dropped session.
 type PrimaryRedialOpts struct {
-	Ctx         context.Context
-	Dialer      net.Dialer
-	Params      chain.Params
-	UserAgent      string
-	LocalServices  uint64 // NODE_* on version (0 → Params.NodeNetwork)
-	FixedPeer      string // non-empty: only redial this host (-connect style)
-	Discovered  []string
+	Ctx             context.Context
+	Dialer          net.Dialer
+	Params          chain.Params
+	UserAgent       string
+	LocalServices   uint64 // NODE_* on version (0 → Params.NodeNetwork)
+	FixedPeer       string // non-empty: only redial this host (-connect style)
+	Discovered      []string
 	ExcludeAddr     string
 	Scorer          *BlockPeerScorer
 	PeerMgr         *PeerMgr
@@ -214,4 +214,6 @@ func (pm *PeerMgr) ReplacePrimary(oldAddr, newAddr string, conn net.Conn, mw *Ms
 	if newAddr != "" && pm.addrs != nil {
 		pm.addrs.NoteSuccess(newAddr)
 	}
+	clearDeadBlockPeer(oldAddr)
+	clearDeadBlockPeer(newAddr)
 }

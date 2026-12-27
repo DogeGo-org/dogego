@@ -16,8 +16,11 @@ import (
 	"dogego/wire"
 )
 
-// ValidateStoredBlockBodies runs CheckBlockPayload and ConnectBlockRaw on stored raw blocks from startHeight through endHeight.
-// Heights without a raw block file are skipped. Connect requires raw blocks for all ancestors through height-1.
+// ValidateStoredBlockBodies runs CheckBlockPayload and ConnectBlockRaw on stored raw blocks
+// from genesis through endHeight, then requires every height in startHeight..endHeight to
+// have connected. A nil caller UTXO used to skip ConnectBlock and report success. Connect
+// now replays a temporary UTXO set from the stored bodies. The caller's tip cache is not
+// used, because coins spent after endHeight are already gone from that cache.
 func ValidateStoredBlockBodies(j *store.HeaderJournal, raw *store.RawBlockStore, index TxIndexer, utxo UtxoOutpointSource, net chain.Network, startHeight, endHeight int64) error {
 	return WithFullScriptVerification(func() error {
 		return validateStoredBlockBodies(j, raw, index, utxo, net, startHeight, endHeight)
@@ -31,13 +34,15 @@ func validateStoredBlockBodies(j *store.HeaderJournal, raw *store.RawBlockStore,
 	if startHeight < 0 || endHeight < startHeight {
 		return fmt.Errorf("invalid height range %d..%d", startHeight, endHeight)
 	}
-	chainView := ConnectBlockPrevOutView(index, raw, utxo)
-	span := endHeight - startHeight + 1
+	// The tip cache cannot answer historical spends. Replay stored bodies instead.
+	_ = utxo
+	coins := store.NewUtxoCache()
+	defer func() { _ = coins.Close() }()
+	chainView := ConnectBlockPrevOutView(index, raw, coins)
+	span := endHeight + 1
 	verbose := os.Getenv("DOGEGO_FIELD_DISK_CONNECT_VERBOSE") == "1"
-	// Incremental ancestor frontier - storedBodiesThrough is O(h) per height; avoid O(n²) on deep tiers.
-	ancestorFrontier := int64(-1)
-	for h := startHeight; h <= endHeight; h++ {
-		if verbose && span >= 256 && (h-startHeight)%256 == 0 && h > startHeight {
+	for h := int64(0); h <= endHeight; h++ {
+		if verbose && span >= 256 && h%256 == 0 && h > 0 {
 			log.Printf("dogego: disk connect progress height %d / %d", h, endHeight)
 		}
 		h80, err := j.ReadHeaderAt(h)
@@ -46,14 +51,7 @@ func validateStoredBlockBodies(j *store.HeaderJournal, raw *store.RawBlockStore,
 		}
 		id := pow.BlockHashLE(h80)
 		if !raw.Has(id) {
-			continue
-		}
-		if h > 0 {
-			if ancestorFrontier < h-1 {
-				if !extendStoredBodiesFrontier(j, raw, &ancestorFrontier, h-1) {
-					return fmt.Errorf("height %d: missing ancestor raw blocks for connect", h)
-				}
-			}
+			return fmt.Errorf("height %d: missing raw block", h)
 		}
 		payload, err := raw.Get(id)
 		if err != nil {
@@ -71,6 +69,9 @@ func validateStoredBlockBodies(j *store.HeaderJournal, raw *store.RawBlockStore,
 		}
 		if err := ConnectBlockRaw(payload, hdr, h, net, chainView, index, j); err != nil {
 			return fmt.Errorf("height %d connect: %w", h, err)
+		}
+		if err := coins.ApplyBlockRaw(payload, h); err != nil {
+			return fmt.Errorf("height %d utxo: %w", h, err)
 		}
 	}
 	return nil

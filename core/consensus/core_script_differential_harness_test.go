@@ -579,11 +579,7 @@ func verifyP2SHCLTVP2PKScript(secByte byte) error {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckLockTimeVerify)
-	if err != nil {
-		return err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return err
 	}
@@ -627,11 +623,7 @@ func verifyP2SHCSVP2PKScript(secByte byte) error {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckSequenceVerify)
-	if err != nil {
-		return err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return err
 	}

@@ -20,7 +20,7 @@ import (
 
 const (
 	maxInvTxFetchPerMessage = 500
-	maxInvTxScanPerMessage  = 5000
+	maxInvTxScanPerMessage  = 50000 // MAX_INV_SZ
 )
 
 // TxInvMempoolCtx groups dependencies for admitting txs fetched via inv/getdata.
@@ -50,13 +50,13 @@ func HandleInvTxFetch(ctx context.Context, w *MsgWriter, p chain.Params, pool *m
 		return
 	}
 	var toFetch []wire.InvEntry
-	scanned := 0
+	unknown := 0
 	for _, e := range entries {
-		// Every entry costs a mempool + txindex lookup; ignore the tail of a huge inv.
-		if scanned >= maxInvTxScanPerMessage {
+		// Known entries are cheap to skip. Only unknown txs count toward the scan cap,
+		// so a BIP35 reply whose first ids we already have still yields the rest.
+		if unknown >= maxInvTxScanPerMessage {
 			break
 		}
-		scanned++
 		if e.Type == wire.InvTypeWitnessTx {
 			if mb != nil && peerAddr != "" {
 				mb.Note(peerAddr, misbehaviorWitnessTx, "witness tx inv")
@@ -79,10 +79,8 @@ func HandleInvTxFetch(ctx context.Context, w *MsgWriter, p chain.Params, pool *m
 		if orphans != nil && orphans.Contains(id) {
 			continue
 		}
+		unknown++
 		toFetch = append(toFetch, e)
-		if len(toFetch) >= 5000 {
-			break
-		}
 	}
 	if len(toFetch) == 0 {
 		return

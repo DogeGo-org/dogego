@@ -94,7 +94,7 @@ func (w *Disk) EndImportUnlock() {
 func (w *Disk) UnlockUntil() int64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if !w.encrypted || !w.isUnlockedLocked() {
+	if !w.encrypted || w.priv == nil {
 		return 0
 	}
 	return w.unlockUntil
@@ -189,6 +189,9 @@ func (w *Disk) secretsLocked() walletSecrets {
 	if w.hdEnabled() {
 		sec.HDSeedHex = hex.EncodeToString(w.hdSeed)
 	}
+	if w.rotatePending != nil && len(w.rotatePending.newSeed) > 0 {
+		sec.RotatePendingSeedHex = hex.EncodeToString(w.rotatePending.newSeed)
+	}
 	if len(w.extraPrivHex) > 0 {
 		sec.ExtraPrivkeysHex = append([]string(nil), w.extraPrivHex...)
 	}
@@ -266,6 +269,18 @@ func (w *Disk) applySecretsLocked(sec walletSecrets) error {
 	}
 	w.applyImportedSecretsLocked(sec.ImportedHD)
 	w.applyPQSecretsLocked(sec)
+	if sec.RotatePendingSeedHex != "" {
+		if err := w.loadRotationLocked(diskFile{RotatePendingAddr: ""}, sec.RotatePendingSeedHex); err != nil {
+			return err
+		}
+		if w.rotatePending != nil && w.rotatePending.newAddr == "" {
+			d0, derr := deriveHDAt(w.rotatePending.newSeed, w.addrVer, bip44ReceivePath(0, 0))
+			if derr != nil {
+				return derr
+			}
+			w.rotatePending.newAddr = d0.Addr
+		}
+	}
 	if len(sec.CheckKeys) > 0 {
 		if w.checkKeyHex == nil {
 			w.checkKeyHex = make(map[string]string, len(sec.CheckKeys))
@@ -290,6 +305,10 @@ func (w *Disk) wipeSecretsLocked() {
 	w.priv = nil
 	wipeBytes(w.hdSeed)
 	w.hdSeed = nil
+	if w.rotatePending != nil {
+		wipeBytes(w.rotatePending.newSeed)
+		w.rotatePending.newSeed = nil
+	}
 	w.extraPrivHex = nil
 	w.wipeImportedSeedsLocked()
 	w.checkKeyHex = nil
@@ -471,15 +490,25 @@ func (w *Disk) ChangePassphrase(oldPass, newPass string) error {
 	if err != nil {
 		return err
 	}
+	oldSalt := append([]byte(nil), w.encSalt...)
+	oldNonce := append([]byte(nil), w.encNonce...)
+	oldCipher := append([]byte(nil), w.encCipher...)
+	oldSession := append([]byte(nil), w.sessionKey...)
 	w.encSalt = salt
 	w.encNonce = nonce
 	w.encCipher = cipher
 	newKey, err := deriveKey(newPass, salt)
 	if err != nil {
+		w.encSalt, w.encNonce, w.encCipher = oldSalt, oldNonce, oldCipher
 		return err
 	}
 	w.sessionKey = append([]byte(nil), newKey...)
-	return w.saveLocked()
+	if err := w.saveLocked(); err != nil {
+		w.encSalt, w.encNonce, w.encCipher = oldSalt, oldNonce, oldCipher
+		w.sessionKey = oldSession
+		return err
+	}
+	return nil
 }
 
 func (w *Disk) loadEncrypted(df diskFile) error {
@@ -519,6 +548,7 @@ func (w *Disk) encryptedFields(df *diskFile) {
 	df.Address = w.addr
 	df.PrivKeyHex = ""
 	df.HDSeedHex = ""
+	df.RotatePendingSeedHex = ""
 	df.ExtraPrivkeysHex = nil
 	df.EncryptSaltHex = hex.EncodeToString(w.encSalt)
 	df.EncryptNonceHex = hex.EncodeToString(w.encNonce)

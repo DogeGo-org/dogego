@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	maxServeBlocksPerGetData = 16
-	maxServeTxsPerGetData    = 8
-	maxLookupsPerGetData     = 128
+	maxServeBlocksPerGetData = 128
+	maxServeTxsPerGetData    = 1000
+	maxLookupsPerGetData     = 2048
 )
 
 // GetDataServeEnv holds data sources for answering inbound getdata (Core ProcessGetData subset).

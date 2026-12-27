@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"dogego/chain"
 	"dogego/clock"
@@ -25,8 +26,13 @@ const defaultGenerateMaxTries = 1_000_000
 const rebootTestnetGenerateMaxTries = 10_000_000
 
 func effectiveGenerateMaxTries(p chain.Params, maxTries uint64) uint64 {
-	if p.IsRebootTestnet() && maxTries < rebootTestnetGenerateMaxTries {
-		return rebootTestnetGenerateMaxTries
+	// Honor an explicit caller budget. Only raise the default when the caller
+	// left maxtries unset (0) on reboot testnet.
+	if maxTries == 0 {
+		if p.IsRebootTestnet() {
+			return rebootTestnetGenerateMaxTries
+		}
+		return defaultGenerateMaxTries
 	}
 	return maxTries
 }
@@ -61,7 +67,7 @@ func execGenerateToAddress(
 	if addr == "" {
 		return nil, -8, "generatetoaddress: address required"
 	}
-	maxTries := uint64(defaultGenerateMaxTries)
+	maxTries := uint64(0)
 	if len(params) > 2 && strings.TrimSpace(string(params[2])) != "null" {
 		var mt float64
 		if err := json.Unmarshal(params[2], &mt); err != nil || mt < 1 || mt != float64(uint64(mt)) {
@@ -164,7 +170,11 @@ func mineLegacyBlockToAddress(j *store.HeaderJournal, raw *store.RawBlockStore, 
 	skipPoW := p.RelaxedPoW
 	maxTries = effectiveGenerateMaxTries(p, maxTries)
 	found := skipPoW
+	deadline := time.Now().Add(2 * time.Minute)
 	for nonce := uint32(0); !found && uint64(nonce) < maxTries; nonce++ {
+		if nonce&0x3ff == 0 && time.Now().After(deadline) {
+			return "", nil, fmt.Errorf("generate timed out after 2 minutes at height %d", next)
+		}
 		binary.LittleEndian.PutUint32(h80[76:80], nonce)
 		ph := pow.ScryptHashLE(h80[:])
 		if pow.CheckProofOfWorkLE(ph, bits, consensus.PowLimitHex) == nil {

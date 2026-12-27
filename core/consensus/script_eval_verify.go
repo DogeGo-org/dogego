@@ -77,6 +77,12 @@ func verifyInputEval(tx *wire.Tx, idx int, pkScript []byte, flags ScriptVerifyFl
 	checker := &txSpendChecker{tx: tx, inputIdx: idx, subscript: pkScript}
 	var serr ScriptError
 	if isP2SHScript(pkScript) {
+		// Nested P2SH-forward is a DogeGo spend path. Core EvalScript only hashes
+		// the inner redeem and does not check its signature, so a nested redeem
+		// is verified recursively when that inner script is present.
+		if nestedP2SHVerified(tx, idx, scriptSig, pkScript, flags) {
+			return nil
+		}
 		serr = verifyInputEvalP2SH(scriptSig, pkScript, flags, checker)
 	} else {
 		serr = verifyInputEvalBase(scriptSig, pkScript, flags, checker)
@@ -84,9 +90,29 @@ func verifyInputEval(tx *wire.Tx, idx int, pkScript []byte, flags ScriptVerifyFl
 	return scriptErrorToGo(serr)
 }
 
+func nestedP2SHVerified(tx *wire.Tx, idx int, scriptSig, pkScript []byte, flags ScriptVerifyFlags) bool {
+	if !isPushOnly(scriptSig) {
+		return false
+	}
+	pushes, err := allScriptPushes(scriptSig)
+	if err != nil || len(pushes) == 0 {
+		return false
+	}
+	redeem := pushes[len(pushes)-1]
+	var wantH [20]byte
+	copy(wantH[:], pkScript[2:22])
+	if hash160(redeem) != wantH || !isP2SHForwardRedeem(redeem) {
+		return false
+	}
+	return verifyP2SHRedeemScript(tx, idx, redeem, pushes[:len(pushes)-1], flags) == nil
+}
+
 func verifyInputEvalBase(scriptSig, scriptPubKey []byte, flags ScriptVerifyFlags, checker ScriptSigChecker) ScriptError {
 	stack := [][]byte{}
 	var err ScriptError
+	if flags&ScriptVerifySigPushOnly != 0 && !isPushOnly(scriptSig) {
+		return ScriptErrSigPushOnly
+	}
 	stack, err = evalScript(stack, scriptSig, flags, checker)
 	if err != ScriptErrOK {
 		return err
@@ -97,6 +123,9 @@ func verifyInputEvalBase(scriptSig, scriptPubKey []byte, flags ScriptVerifyFlags
 	}
 	if len(stack) == 0 || !scriptCastToBool(stack[len(stack)-1]) {
 		return ScriptErrEvalFalse
+	}
+	if flags&ScriptVerifyCleanStack != 0 && len(stack) != 1 {
+		return ScriptErrCleanStack
 	}
 	return ScriptErrOK
 }
@@ -132,6 +161,9 @@ func verifyInputEvalP2SH(scriptSig, scriptPubKey []byte, flags ScriptVerifyFlags
 	}
 	if len(stack) == 0 || !scriptCastToBool(stack[len(stack)-1]) {
 		return ScriptErrEvalFalse
+	}
+	if flags&ScriptVerifyCleanStack != 0 && len(stack) != 1 {
+		return ScriptErrCleanStack
 	}
 	return ScriptErrOK
 }

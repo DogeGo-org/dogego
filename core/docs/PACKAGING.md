@@ -44,15 +44,20 @@ same per-user entry the setup wizard would (Task Scheduler, or the current-user 
 when Task Scheduler is not allowed), so the node starts again after a reboot. When chosen
 in Setup, the first-run wizard does not ask again; change it later in **Settings**.
 Upgrading keeps your choice and replaces only the program files. Uninstall removes the
-program, the shortcuts and the sign-in entry; your data directory (chain data, wallet) is
-never deleted.
+program, the shortcuts, the sign-in entry, the local HTTPS trust, the `dogecoin:` handler,
+and the DogeGo firewall rules. Your data directory (chain data, wallet) is never deleted.
+The uninstaller says that the wallet was kept.
 
 **macOS.** Open the `.dmg` and drag **DogeGo** to **Applications**. DogeGo runs as a
 menu bar app (no Dock icon) and opens the dashboard in your browser. The setup wizard
 asks whether to start at sign-in (a LaunchAgent in `~/Library/LaunchAgents`), because a
-drag-and-drop install has no installer step to ask. To uninstall, quit DogeGo from the
-menu bar, run `/Applications/DogeGo.app/Contents/MacOS/dogego autostart disable`, then move
-the app to the Trash.
+drag-and-drop install has no installer step to ask. The first launch of an unsigned
+build is blocked by Gatekeeper. On current macOS, open **System Settings**, then
+**Privacy & Security**, and choose **Open Anyway**. Right-click Open is no longer
+enough on recent macOS versions. To uninstall, quit DogeGo from the menu bar, run
+`/Applications/DogeGo.app/Contents/MacOS/dogego autostart disable` and
+`/Applications/DogeGo.app/Contents/MacOS/dogego tls untrust-ca`, then move the app
+to the Trash. The data directory, including the wallet, is kept.
 
 **Linux.** `sudo apt install ./dogego_<version>_amd64.deb` or
 `sudo dnf install ./dogego-<version>.x86_64.rpm`. This installs `/usr/bin/dogego`, a
@@ -119,9 +124,9 @@ User-facing steps (banner → download → install): **[UPGRADES.md](UPGRADES.md
 `.github/workflows/release.yml` builds every platform when you push a version tag:
 
 1. Set `ClientVersion` (and `Beta`) in `version/version.go`. For this tree that is
-   **`0.1.3`** with `Beta = true`, so the package version is **`0.1.3-beta`**.
-2. Commit, then tag and push the same string: `git tag v0.1.3-beta` and
-   `git push origin v0.1.3-beta`. The tag without the leading `v` must match
+   **`0.1.4`** with `Beta = true`, so the package version is **`0.1.4-beta`**.
+2. Commit, then tag and push the same string: `git tag v0.1.4-beta` and
+   `git push origin v0.1.4-beta`. The tag without the leading `v` must match
    `go run ./packaging/tools/pkgtool version` or the publish job fails.
 3. The workflow builds native CGO binaries on Windows, macOS (Intel + Apple Silicon) and
    Linux (amd64 + arm64), then packages:
@@ -189,8 +194,8 @@ Unsigned builds work but show OS warnings.
   To sign, add a `SignTool=` line to `packaging/windows/dogego.iss` (Inno Setup `[Setup]`)
   that calls `signtool sign /fd sha256 /tr <timestamp-url> /td sha256 $f` with your
   Authenticode certificate, and sign `dogego.exe` before packaging.
-- **macOS:** builds are ad-hoc signed, so Gatekeeper asks on first launch (right-click
-  the app > Open, or System Settings > Privacy & Security > Open Anyway). With an Apple
+- **macOS:** builds are ad-hoc signed, so Gatekeeper asks on first launch. On current
+  macOS, open System Settings > Privacy & Security > Open Anyway. With an Apple
   Developer ID, set `MACOS_SIGN_IDENTITY="Developer ID Application: ..."` (hardened
   runtime signing) and `MACOS_NOTARY_PROFILE=<profile>` (created with
   `xcrun notarytool store-credentials`); `package.sh` then signs, notarizes and staples the

@@ -25,11 +25,11 @@ func clearGetHeadersServedForTest() {
 	getHeadersServedMu.Unlock()
 }
 
-func TestGetHeadersPeerKeyCollapsesPort(t *testing.T) {
-	if got := getHeadersPeerKey("203.0.113.9:22556"); got != "203.0.113.9" {
+func TestGetHeadersPeerKeyKeepsPort(t *testing.T) {
+	if got := getHeadersPeerKey("203.0.113.9:22556"); got != "203.0.113.9:22556" {
 		t.Fatalf("got %q", got)
 	}
-	if got := getHeadersPeerKey("[2001:db8::1]:22556"); got != "2001:db8::1" {
+	if got := getHeadersPeerKey("[2001:db8::1]:22556"); got != "[2001:db8::1]:22556" {
 		t.Fatalf("ipv6 got %q", got)
 	}
 	if got := getHeadersPeerKey("hostname-only"); got != "hostname-only" {
@@ -49,9 +49,9 @@ func TestGetHeadersRepeatDropsIdenticalRequest(t *testing.T) {
 	if !getHeadersRepeat(peer, 0, stop, 100, now.Add(time.Second)) {
 		t.Fatal("identical request within the window must be dropped")
 	}
-	// Same IP, new ephemeral port: still the same suppress key.
-	if !getHeadersRepeat("203.0.113.9:39999", 0, stop, 100, now.Add(2*time.Second)) {
-		t.Fatal("identical answer from same IP on a new port must be dropped")
+	// Same IP, new ephemeral port: a second node behind that address must still be served.
+	if getHeadersRepeat("203.0.113.9:39999", 0, stop, 100, now.Add(2*time.Second)) {
+		t.Fatal("identical answer from same IP on a new port must be served")
 	}
 	if getHeadersRepeat(peer, 0, stop, 101, now.Add(3*time.Second)) {
 		t.Fatal("a new local tip changes the answer and must be served")

@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,10 +27,13 @@ type Pool struct {
 	maxBytes      int   // serialized tx byte cap (0 = DefaultMaxMempoolMB)
 	expirySec     int64 // max age in pool seconds (0 = DefaultMempoolExpiryHours)
 	raw           map[string][]byte
-	byTxid        map[string]string // RPC display txid -> raw key (O(1) lookups for inv/getdata)
-	addedAt       map[string]int64  // RPC display txid -> unix seconds when accepted
-	addedAtHeight map[string]int64 // RPC display txid -> header tip height when accepted
-	tipHeightFn   func() int64     // optional; records addedAtHeight on Add
+	byTxid        map[string]string          // RPC display txid -> raw key (O(1) lookups for inv/getdata)
+	txs           map[string]*wire.Tx        // RPC display txid -> parsed tx (see pool_index.go)
+	spenders      map[spentOutpoint][]string // spent output -> pooled spender txids
+	rawBytes      int                        // sum of len(raw) over the pool
+	addedAt       map[string]int64           // RPC display txid -> unix seconds when accepted
+	addedAtHeight map[string]int64           // RPC display txid -> header tip height when accepted
+	tipHeightFn   func() int64               // optional; records addedAtHeight on Add
 	onRemove      func(displayTxid string)
 	onAdd         func(raw []byte) // after a new tx is stored (not on duplicate id)
 	paused        bool             // when true, Add rejects new transactions (relay paused)
@@ -74,9 +78,9 @@ func (p *Pool) incrementalRelayPerKB() uint64 {
 	if p == nil {
 		return defaultIncrementalRelayFeePerKB
 	}
-	p.mu.Lock()
+	p.mu.RLock()
 	v := p.incrementalRelayFeePerKB
-	p.mu.Unlock()
+	p.mu.RUnlock()
 	if v < 1 {
 		return defaultIncrementalRelayFeePerKB
 	}
@@ -156,9 +160,9 @@ func (p *Pool) ExpiryHours() int {
 	if p == nil {
 		return DefaultMempoolExpiryHours
 	}
-	p.mu.Lock()
+	p.mu.RLock()
 	sec := p.expirySec
-	p.mu.Unlock()
+	p.mu.RUnlock()
 	if sec <= 0 {
 		return DefaultMempoolExpiryHours
 	}
@@ -174,8 +178,8 @@ func (p *Pool) MaxMempoolLimitBytes() int {
 	if p == nil {
 		return MaxMempoolBytes(0)
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	if p.maxBytes > 0 {
 		return p.maxBytes
 	}
@@ -187,8 +191,8 @@ func (p *Pool) Paused() bool {
 	if p == nil {
 		return false
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.paused
 }
 
@@ -211,6 +215,9 @@ func (p *Pool) Clear() int {
 	n := len(p.raw)
 	p.raw = make(map[string][]byte)
 	p.byTxid = nil
+	p.txs = nil
+	p.spenders = nil
+	p.rawBytes = 0
 	p.addedAt = nil
 	p.addedAtHeight = nil
 	p.clearAllFeeDeltasLocked()
@@ -233,8 +240,17 @@ func (p *Pool) bumpChangeSeqLocked() {
 	p.changeSeq++
 }
 
+// ErrSpendConflict is returned when another pooled tx already spends an input.
+var ErrSpendConflict = errors.New("mempool: outpoint already spent by a pooled transaction")
+
 // Add stores a raw transaction blob. Id is hex(SHA256(tx)[:16]) for dedup only.
 func (p *Pool) Add(rawTx []byte) error {
+	return p.add(rawTx, false)
+}
+
+// add stores rawTx. With rejectConflicts the inputs are checked under the same
+// lock, so two peers relaying a double spend at once cannot both be stored.
+func (p *Pool) add(rawTx []byte, rejectConflicts bool) error {
 	if len(rawTx) == 0 {
 		return fmt.Errorf("empty tx")
 	}
@@ -243,20 +259,34 @@ func (p *Pool) Add(rawTx []byte) error {
 		p.mu.Unlock()
 		return fmt.Errorf("mempool relay paused")
 	}
-	if p.needsEvictionLocked(len(rawTx)) {
-		p.mu.Unlock()
-		return fmt.Errorf("mempool full (%d)", p.max)
-	}
 	h := sha256.Sum256(rawTx)
 	id := fmt.Sprintf("%x", h[:16])
 	if _, ok := p.raw[id]; ok {
 		p.mu.Unlock()
 		return nil
 	}
-	p.raw[id] = append([]byte(nil), rawTx...)
+	stored := append([]byte(nil), rawTx...)
+	tx, txErr := wire.DeserializeTx(stored)
+	if rejectConflicts && txErr == nil {
+		for i := range tx.Vin {
+			if !isNullOutpoint(tx.Vin[i]) && p.spenderLocked(tx.Vin[i].PrevHash, tx.Vin[i].PrevIdx) != "" {
+				p.mu.Unlock()
+				return ErrSpendConflict
+			}
+		}
+	}
+	if p.needsEvictionLocked(len(rawTx)) {
+		p.mu.Unlock()
+		return fmt.Errorf("mempool full (%d)", p.max)
+	}
+	p.raw[id] = stored
+	p.rawBytes += len(stored)
 	var rpcID string
-	if tx, err := wire.DeserializeTx(rawTx); err == nil {
+	needHeight := false
+	tipFn := p.tipHeightFn
+	if txErr == nil {
 		rpcID = txidDisplayHex(tx.TxHash())
+		p.indexTxLocked(rpcID, tx)
 		if p.byTxid == nil {
 			p.byTxid = make(map[string]string)
 		}
@@ -267,19 +297,30 @@ func (p *Pool) Add(rawTx []byte) error {
 		if _, ok := p.addedAt[rpcID]; !ok {
 			p.addedAt[rpcID] = time.Now().Unix()
 		}
-		if p.tipHeightFn != nil {
-			if h := p.tipHeightFn(); h >= 0 {
-				if p.addedAtHeight == nil {
-					p.addedAtHeight = make(map[string]int64)
-				}
-				if _, ok := p.addedAtHeight[rpcID]; !ok {
-					p.addedAtHeight[rpcID] = h
-				}
+		if tipFn != nil {
+			if _, ok := p.addedAtHeight[rpcID]; !ok {
+				needHeight = true
 			}
 		}
 	}
 	p.bumpChangeSeqLocked()
 	p.mu.Unlock()
+	// tipHeightFn reads the header journal. Calling it under the pool write lock
+	// stalled every mempool reader whenever that journal lock was busy.
+	if needHeight {
+		if tip := tipFn(); tip >= 0 {
+			p.mu.Lock()
+			if _, still := p.byTxid[rpcID]; still {
+				if p.addedAtHeight == nil {
+					p.addedAtHeight = make(map[string]int64)
+				}
+				if _, ok := p.addedAtHeight[rpcID]; !ok {
+					p.addedAtHeight[rpcID] = tip
+				}
+			}
+			p.mu.Unlock()
+		}
+	}
 	if p.onAdd != nil {
 		rawCopy := append([]byte(nil), rawTx...)
 		fn := p.onAdd
@@ -296,8 +337,8 @@ func (p *Pool) EntryTime(rpcTxid string) int64 {
 	if p == nil {
 		return 0
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.addedAt[strings.TrimSpace(strings.ToLower(rpcTxid))]
 }
 
@@ -378,8 +419,8 @@ func (p *Pool) ExportPersistSnapshot() PersistSnapshot {
 
 // MaxEntries returns the configured maximum pooled tx count (0 = unlimited).
 func (p *Pool) MaxEntries() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.max
 }
 
@@ -397,15 +438,20 @@ func (p *Pool) RawBlobs() [][]byte {
 	return out
 }
 
-// ForEachTxID calls fn with each pooled tx's hash (little-endian) and raw bytes
-// under a read lock, without copying or re-hashing. fn must not retain or
-// modify raw and must not call back into the pool.
+// ForEachTxID calls fn with each pooled tx's hash (little-endian) and raw bytes.
+// The snapshot is copied under the read lock, then fn runs unlocked so a
+// callback may look up parents (mempool reply fee filter) without deadlocking
+// against a waiting writer. fn must not retain or modify raw.
 func (p *Pool) ForEachTxID(fn func(txidLE [32]byte, raw []byte)) {
 	if p == nil || fn == nil {
 		return
 	}
+	type item struct {
+		id  [32]byte
+		raw []byte
+	}
 	p.mu.RLock()
-	defer p.mu.RUnlock()
+	items := make([]item, 0, len(p.byTxid))
 	for disp, id := range p.byTxid {
 		raw, ok := p.raw[id]
 		if !ok {
@@ -419,8 +465,34 @@ func (p *Pool) ForEachTxID(fn func(txidLE [32]byte, raw []byte)) {
 		for i := 0; i < 32; i++ {
 			le[i] = b[31-i]
 		}
-		fn(le, raw)
+		items = append(items, item{id: le, raw: raw})
 	}
+	p.mu.RUnlock()
+	for _, it := range items {
+		fn(it.id, it.raw)
+	}
+}
+
+// LiveStats is a non-blocking mempool counter snapshot for the dashboard.
+type LiveStats struct {
+	Count  int
+	Bytes  int
+	Seq    uint64
+	Paused bool
+}
+
+// TryLiveStats returns pool counters when the read lock is free. The dashboard
+// request path uses this so a busy writer cannot stall /api/summary or /api/live.
+func (p *Pool) TryLiveStats() (LiveStats, bool) {
+	if p == nil {
+		return LiveStats{}, false
+	}
+	if !p.mu.TryRLock() {
+		return LiveStats{}, false
+	}
+	st := LiveStats{Count: len(p.raw), Bytes: p.rawBytes, Seq: p.changeSeq, Paused: p.paused}
+	p.mu.RUnlock()
+	return st, true
 }
 
 // Count returns the number of pooled transactions.
@@ -460,8 +532,8 @@ func (p *Pool) ContainsTxID(rpcTxid string) bool {
 
 // IsFull reports whether the pool has reached its configured maximum entry count or byte cap.
 func (p *Pool) IsFull() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.needsEvictionLocked(0)
 }
 
@@ -483,11 +555,7 @@ func (p *Pool) TotalBytes() int {
 }
 
 func (p *Pool) totalBytesLocked() int {
-	n := 0
-	for _, b := range p.raw {
-		n += len(b)
-	}
-	return n
+	return p.rawBytes
 }
 
 func txidDisplayHex(h [32]byte) string {
@@ -515,9 +583,9 @@ func (p *Pool) EntryHeight(displayTxid string) int64 {
 		return 0
 	}
 	displayTxid = strings.TrimSpace(strings.ToLower(displayTxid))
-	p.mu.Lock()
+	p.mu.RLock()
 	h := p.entryHeightLocked(displayTxid)
-	p.mu.Unlock()
+	p.mu.RUnlock()
 	return h
 }
 
@@ -530,9 +598,9 @@ func (p *Pool) BlocksWaitedAtConfirm(displayTxid string, confirmHeight int64) in
 		return 1
 	}
 	displayTxid = strings.TrimSpace(strings.ToLower(displayTxid))
-	p.mu.Lock()
+	p.mu.RLock()
 	admit := p.addedAtHeight[displayTxid]
-	p.mu.Unlock()
+	p.mu.RUnlock()
 	if admit < 0 {
 		return 1
 	}
@@ -566,12 +634,21 @@ func (p *Pool) entryHeightLocked(displayTxid string) int64 {
 }
 
 func (p *Pool) sortedTxEntries() ([]sortedTx, error) {
-	p.mu.Lock()
+	p.mu.RLock()
+	if len(p.txs) == len(p.raw) {
+		out := make([]sortedTx, 0, len(p.txs))
+		for id := range p.txs {
+			out = append(out, sortedTx{txid: id, raw: p.raw[p.byTxid[id]]})
+		}
+		p.mu.RUnlock()
+		slices.SortFunc(out, func(a, b sortedTx) int { return cmp.Compare(a.txid, b.txid) })
+		return out, nil
+	}
 	blobs := make([][]byte, 0, len(p.raw))
 	for _, v := range p.raw {
 		blobs = append(blobs, v)
 	}
-	p.mu.Unlock()
+	p.mu.RUnlock()
 	out := make([]sortedTx, 0, len(blobs))
 	for _, raw := range blobs {
 		tx, err := wire.DeserializeTx(raw)

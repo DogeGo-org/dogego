@@ -490,6 +490,112 @@ func (w *Disk) ensureImportedLookaheadLocked() bool {
 	return true
 }
 
+// ensurePrimaryLookaheadLocked extends the primary HD seed the same way imported
+// seeds are extended: keep defaultKeypoolSize unused addresses past the highest
+// used index. An old backup only reserved the addresses it knew about.
+// The owned index is walked again only when a used address reached the previous
+// last derived index. Filling one more unused address after the first payment
+// is normal keypool maintenance and must keep the seed marker.
+func (w *Disk) ensurePrimaryLookaheadLocked() bool {
+	if !w.hdEnabled() {
+		return false
+	}
+	used := w.usedAddressLookupLocked()
+	oldRecv := int(w.hdMaxReceiveIndexLocked())
+	oldChg := int(w.hdMaxChangeIndexLocked())
+	highestRecv, highestChg := w.highestUsedPrimaryHDLocked(used)
+	if len(w.topUpPrimaryHDLocked(used)) == 0 {
+		return false
+	}
+	if highestRecv >= oldRecv || highestChg >= oldChg {
+		w.ownedSeeded = false
+	}
+	return true
+}
+
+func (w *Disk) highestUsedPrimaryHDLocked(used func(addr string) bool) (recv, chg int) {
+	recv, chg = -1, -1
+	if used == nil || !w.hdEnabled() {
+		return recv, chg
+	}
+	for i := uint32(0); i <= w.hdMaxReceiveIndexLocked(); i++ {
+		if w.receiveRevoked(i) {
+			continue
+		}
+		if pub, err := w.receivePublicLocked(i); err == nil && used(pub.Addr) {
+			recv = int(i)
+		}
+	}
+	for i := uint32(0); i <= w.hdMaxChangeIndexLocked(); i++ {
+		if w.changeRevoked(i) {
+			continue
+		}
+		if pub, err := w.changePublicLocked(i); err == nil && used(pub.Addr) {
+			chg = int(i)
+		}
+	}
+	return recv, chg
+}
+
+// topUpPrimaryHDLocked adds receive and change scripts past the highest used
+// primary HD index. Caller holds w.mu.
+func (w *Disk) topUpPrimaryHDLocked(used func(addr string) bool) [][]byte {
+	if used == nil || !w.hdEnabled() {
+		return nil
+	}
+	highestRecv := -1
+	for i := uint32(0); i <= w.hdMaxReceiveIndexLocked(); i++ {
+		if w.receiveRevoked(i) {
+			continue
+		}
+		if pub, err := w.receivePublicLocked(i); err == nil && used(pub.Addr) {
+			highestRecv = int(i)
+		}
+	}
+	highestChg := -1
+	for i := uint32(0); i <= w.hdMaxChangeIndexLocked(); i++ {
+		if w.changeRevoked(i) {
+			continue
+		}
+		if pub, err := w.changePublicLocked(i); err == nil && used(pub.Addr) {
+			highestChg = int(i)
+		}
+	}
+	wantRecv := defaultKeypoolSize
+	if highestRecv >= 0 {
+		wantRecv = highestRecv + 1 + defaultKeypoolSize
+	}
+	wantChg := defaultKeypoolSize
+	if highestChg >= 0 {
+		wantChg = highestChg + 1 + defaultKeypoolSize
+	}
+	var added [][]byte
+	for int(w.hdMaxReceiveIndexLocked())+1 < wantRecv && w.hdExternalNext < maxHDExternalIndex {
+		idx := w.hdExternalNext
+		if idx == 0 {
+			idx = w.hdMaxReceiveIndexLocked() + 1
+			w.hdExternalNext = idx
+		}
+		w.hdExternalNext = idx + 1
+		w.hdKeypool = append(w.hdKeypool, idx)
+		if d, err := w.deriveReceive(idx); err == nil {
+			added = append(added, append([]byte(nil), d.Script...))
+		}
+	}
+	for int(w.hdMaxChangeIndexLocked())+1 < wantChg && w.hdChangeNext < maxHDExternalIndex {
+		idx := w.hdChangeNext
+		w.hdChangeNext = idx + 1
+		w.hdChangeKeypool = append(w.hdChangeKeypool, idx)
+		if d, err := w.deriveChange(idx); err == nil {
+			added = append(added, append([]byte(nil), d.Script...))
+		}
+	}
+	if len(added) > 0 {
+		w.refreshHDPubScriptsLocked()
+	}
+	return added
+}
+
 // repairImportedMnemonicLocked rewrites an imported phrase that was derived with
 // the old non-hardened step. The BIP44 addresses replace that list. The previous
 // addresses stay as extra keys so a payment to them can still be spent.

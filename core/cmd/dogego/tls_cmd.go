@@ -23,6 +23,8 @@ func runTLS(args []string) {
 	switch strings.ToLower(strings.TrimSpace(args[0])) {
 	case "trust-ca":
 		runTLSTrustCA(args[1:])
+	case "untrust-ca":
+		runTLSUntrustCA(args[1:])
 	case "status":
 		runTLSStatus(args[1:])
 	default:
@@ -34,8 +36,9 @@ func runTLS(args []string) {
 func tlsUsage() {
 	fmt.Fprintf(os.Stderr, "usage:\n"+
 		"  %s tls trust-ca [-datadir DIR]   install DogeGo local CA into user trust store\n"+
+		"  %s tls untrust-ca                remove DogeGo local CA from the user trust store\n"+
 		"  %s tls status [-datadir DIR]     show local TLS material paths and trust state\n",
-		os.Args[0], os.Args[0])
+		os.Args[0], os.Args[0], os.Args[0])
 }
 
 func runTLSTrustCA(args []string) {
@@ -58,6 +61,15 @@ func runTLSTrustCA(args []string) {
 	if !res.OK {
 		os.Exit(1)
 	}
+}
+
+func runTLSUntrustCA(args []string) {
+	_ = args
+	if err := httptls.UntrustLocalCA(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println("removed DogeGo local CA from the user trust store")
 }
 
 func runTLSStatus(args []string) {

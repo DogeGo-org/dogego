@@ -137,28 +137,13 @@ func runMempoolDoubleSpendVector(t *testing.T, v coreMempoolVector) {
 
 func runPackageDescendantLimitVector(t *testing.T, v coreMempoolVector) {
 	t.Helper()
-	pool := mempool.New(100)
-	var prevHash [32]byte
-	prevHash[0] = 0xaa
-	for i := 0; i < 25; i++ {
-		tx := &wire.Tx{
-			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-			Vout:    []wire.TxOut{{Value: 50_000_000, PkScript: p2pkhScript()}},
-		}
-		if err := pool.Add(tx.SerializeForHash()); err != nil {
-			t.Fatal(err)
-		}
-		prevHash = tx.TxHash()
+	pool, extra, err := descendantLimitPool()
+	if err != nil {
+		t.Fatal(err)
 	}
 	sizes, err := pool.BuildMempoolSizes()
 	if err != nil {
 		t.Fatal(err)
-	}
-	extra := &wire.Tx{
-		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-		Vout:    []wire.TxOut{{Value: fixtureChildOutValue(), PkScript: p2pkhScript()}},
 	}
 	err = CheckMempoolPackageLimits(extra, pool, sizes, 25, 25, 101)
 	assertMempoolVectorReject(t, err, v)

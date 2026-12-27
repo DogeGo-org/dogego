@@ -126,8 +126,8 @@ func buildMempoolAdmissionCase(tmpl string) (*wire.Tx, MempoolAdmission, error) 
 			return nil, MempoolAdmission{}, err
 		}
 		return mempoolAdmissionFromFixture(fix)
-	case "op_return_nonzero_reject":
-		fix, err := buildOpReturnNonZeroRejectFixture()
+	case "op_return_nonzero_accept":
+		fix, err := buildOpReturnNonZeroAcceptFixture()
 		if err != nil {
 			return nil, MempoolAdmission{}, err
 		}
@@ -185,7 +185,7 @@ func buildMempoolAdmissionCase(tmpl string) (*wire.Tx, MempoolAdmission, error) 
 	case "vout_empty_scriptpubkey":
 		tx := &wire.Tx{
 			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: [32]byte{6}, PrevIdx: 0, Sequence: 0xffffffff}},
+			Vin:     []wire.TxIn{{PrevHash: [32]byte{6}, PrevIdx: 0, Sequence: 0xffffffff, Script: make([]byte, 40)}},
 			Vout:    []wire.TxOut{{Value: 1, PkScript: nil}},
 		}
 		return tx, MempoolAdmission{View: &MempoolPrevOutView{Pool: mempool.New(10)}}, nil
@@ -208,7 +208,7 @@ func buildMempoolAdmissionCase(tmpl string) (*wire.Tx, MempoolAdmission, error) 
 			Vout:    []wire.TxOut{{Value: 1, PkScript: []byte{0x51}}},
 		}
 		return tx, MempoolAdmission{View: &MempoolPrevOutView{Pool: mempool.New(10)}}, nil
-	case "unspendable_output", "op_return_zero", "pq_commitment_op_return", "pq_commitment_nonzero_reject", "pq_carrier_p2sh_accept", "absurd_fee", "multi_op_return", "tx_version_nonstandard", "scriptsig_not_pushonly", "non_final", "tx_size_small_reject", "scriptsig_size_reject", "discourage_nop_reject", "op_return_oversize_reject", "p2sh_sigops_reject", "non_standard_output_reject", "datacarrier_disabled_reject", "p2sh_redeem_missing_reject", "discourage_nop1_reject", "rbf_too_many_descendants_reject", "tx_version_zero_reject", "discourage_nop6_reject", "non_bip68_final_reject":
+	case "unspendable_output", "op_return_zero", "pq_commitment_op_return", "pq_commitment_nonzero_accept", "pq_carrier_p2sh_accept", "absurd_fee", "multi_op_return", "tx_version_nonstandard", "scriptsig_not_pushonly", "non_final", "tx_size_small_accept", "scriptsig_size_reject", "discourage_nop_reject", "op_return_oversize_reject", "p2sh_sigops_reject", "non_standard_output_reject", "datacarrier_disabled_reject", "p2sh_redeem_missing_reject", "discourage_nop1_reject", "rbf_too_many_descendants_reject", "tx_version_zero_reject", "discourage_nop6_reject", "non_bip68_final_reject":
 		fix, err := BuildMempoolDifferentialFixture(tmpl)
 		if err != nil {
 			return nil, MempoolAdmission{}, err

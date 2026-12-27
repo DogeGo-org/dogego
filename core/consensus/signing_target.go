@@ -51,38 +51,49 @@ func signingScriptCodeFromRedeem(redeem, inner []byte) ([]byte, [][]byte, error)
 	return code, [][]byte{redeem}, nil
 }
 
+// signingScriptCodeFromRedeemSimple returns the Core scriptCode for a P2SH redeem.
+// CHECKSIG hashes the redeem script being executed, including a CLTV or CSV prefix.
 func signingScriptCodeFromRedeemSimple(redeem []byte) ([]byte, error) {
 	switch {
 	case isP2PKHScript(redeem), isP2PKScript(redeem):
 		return redeem, nil
-	case isCLTVP2PKHRedeem(redeem):
-		_, inner, err := parseCLTVP2PKHRedeem(redeem)
-		return inner, err
-	case isCSVP2PKHRedeem(redeem):
-		_, inner, err := parseCSVP2PKHRedeem(redeem)
-		return inner, err
+	case isCLTVP2PKHRedeem(redeem), isCSVP2PKHRedeem(redeem):
+		return redeem, nil
 	case IsMultisigRedeemScript(redeem):
 		return redeem, nil
 	case IsDoginalLockRedeem(redeem):
 		// apezord/doginals: sighash scriptCode is the full lock redeem.
 		return redeem, nil
+	case isTimelockRedeem(redeem, opCheckLockTimeVerify), isTimelockRedeem(redeem, opCheckSequenceVerify):
+		return redeem, nil
 	default:
-		return signingScriptFromTimelockInner(redeem)
+		return nil, fmt.Errorf("unsupported redeemScript for signing")
 	}
 }
 
-func signingScriptFromTimelockInner(redeem []byte) ([]byte, error) {
+// SigningKeyScriptFromP2SHRedeem returns the inner script that names the signing key.
+// The sighash itself still uses the full redeem script.
+func SigningKeyScriptFromP2SHRedeem(redeem []byte) ([]byte, bool) {
+	if isP2PKHScript(redeem) || isP2PKScript(redeem) || IsMultisigRedeemScript(redeem) || IsDoginalLockRedeem(redeem) {
+		return redeem, true
+	}
+	if _, inner, err := parseCLTVP2PKHRedeem(redeem); err == nil {
+		return inner, true
+	}
+	if _, inner, err := parseCSVP2PKHRedeem(redeem); err == nil {
+		return inner, true
+	}
 	if isTimelockRedeem(redeem, opCheckLockTimeVerify) {
 		_, tail, err := parseTimelockDropRedeem(redeem, opCheckLockTimeVerify)
-		if err == nil && (isP2PKHScript(tail) || isP2PKScript(tail) || IsMultisigRedeemScript(tail)) {
-			return tail, nil
+		if err == nil {
+			return tail, true
 		}
 	}
 	if isTimelockRedeem(redeem, opCheckSequenceVerify) {
 		_, tail, err := parseTimelockDropRedeem(redeem, opCheckSequenceVerify)
-		if err == nil && (isP2PKHScript(tail) || isP2PKScript(tail) || IsMultisigRedeemScript(tail)) {
-			return tail, nil
+		if err == nil {
+			return tail, true
 		}
 	}
-	return nil, fmt.Errorf("unsupported redeemScript for signing")
+	return nil, false
 }

@@ -42,6 +42,7 @@ func TestMempoolByteCapIsFull(t *testing.T) {
 	p.SetPolicy(1, 24)
 	p.mu.Lock()
 	p.raw["x"] = make([]byte, 1_100_000)
+	p.rawBytes = 1_100_000
 	p.mu.Unlock()
 	if !p.IsFull() {
 		t.Fatal("expected byte cap to mark pool full")

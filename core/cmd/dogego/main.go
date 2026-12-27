@@ -73,6 +73,8 @@ func main() {
 		runRegisterURLProtocol(os.Args[2:])
 	case "autostart":
 		runAutostart(os.Args[2:])
+	case "firewall":
+		runFirewall(os.Args[2:])
 	case "ext-sandbox":
 		os.Exit(extensions.RunExtSandbox(os.Args[2:]))
 	default:
@@ -122,13 +124,15 @@ func usage() {
 		"  %s cert pq              (PQ format/carrier cert; no production PQ safety claim; -json)\n" +
 		"  %s cert field-evidence (Milestone A mainnet field evidence offline gates)\n" +
 		"  %s tls trust-ca [-datadir DIR]  (install local HTTPS CA for browser-trusted loopback TLS)\n" +
+		"  %s tls untrust-ca               (remove local HTTPS CA from the user trust store)\n" +
 		"  %s tls status [-datadir DIR]    (show local TLS paths and trust state)\n" +
 		"  %s open [--url URL]  open dashboard (dogecoin://node or http://localhost:2013/)\n" +
 		"  %s register-url-protocol [-unregister]  register dogecoin:// handler for this user\n" +
-		"  %s autostart enable|disable|status [-conf PATH] [-if-unconfigured]  OS sign-in autostart (used by installers)\n"
+		"  %s autostart enable|disable|status [-conf PATH] [-if-unconfigured]  OS sign-in autostart (used by installers)\n" +
+		"  %s firewall remove  delete DogeGo firewall rules (used by uninstall)\n"
 	base := os.Args[0]
-	fmt.Fprintf(os.Stderr, text, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base)
-	fmt.Fprintf(os.Stdout, text, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base)
+	fmt.Fprintf(os.Stderr, text, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base)
+	fmt.Fprintf(os.Stdout, text, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base, base)
 	fmt.Fprintf(os.Stdout, "\nQuick start:\n  %s node     full node (+ browser setup when -datadir is unset)\n  %s indexer   chain folder status (or: %s indexer status)\n", base, base, base)
 	showUsageDialog()
 	os.Exit(2)
@@ -365,10 +369,11 @@ func runNodeMode(args []string, defaultNodeMode string) {
 		fmt.Fprintf(os.Stderr, "DogeGo: need data directory - starting setup web UI (save to %s)\n", savePath)
 		saved, err := ui.RunSetupWizard(ctx, setupListen, seed, savePath, openWizard)
 		if err != nil {
-			if err != context.Canceled {
-				fmt.Fprintln(os.Stderr, err)
-				showStartupErrorDialog("The setup wizard could not start:\r\n" + err.Error())
+			if err == context.Canceled || strings.Contains(err.Error(), "setup cancelled") {
+				os.Exit(0)
 			}
+			fmt.Fprintln(os.Stderr, err)
+			showStartupErrorDialog("The setup wizard could not start:\r\n" + err.Error())
 			os.Exit(1)
 		}
 		merged = config.FromFile(saved)

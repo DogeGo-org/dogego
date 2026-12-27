@@ -6,13 +6,14 @@
 package node
 
 import (
+	"fmt"
 	"strings"
 
 	"dogego/applog"
 	"dogego/rpc"
 )
 
-func buildNodeRPCAuth(cfg Config, chainDataDir string) *rpc.RPCAuth {
+func buildNodeRPCAuth(cfg Config, chainDataDir string) (*rpc.RPCAuth, error) {
 	allow, allowErr := rpc.ParseRPCAllowList(cfg.RpcAllowIP)
 	if allowErr != nil {
 		applog.Line("rpc", "rpcallowip: "+allowErr.Error())
@@ -31,7 +32,9 @@ func buildNodeRPCAuth(cfg Config, chainDataDir string) *rpc.RPCAuth {
 		if strings.TrimSpace(cfg.RpcUser) != "" {
 			applog.Line("rpc", "rpc_cookie enabled: ignoring rpc_user/rpc_password for this process (using fresh .cookie)")
 		}
-		applyRPCCookieAuth(auth, chainDataDir)
+		if err := applyRPCCookieAuth(auth, chainDataDir); err != nil {
+			return nil, err
+		}
 	} else if strings.TrimSpace(cfg.RpcUser) != "" {
 		auth.User = strings.TrimSpace(cfg.RpcUser)
 		auth.Password = cfg.RpcPassword
@@ -39,24 +42,30 @@ func buildNodeRPCAuth(cfg Config, chainDataDir string) *rpc.RPCAuth {
 	if rpc.ConfigRequiresAuth(cfg.RPCAddr, allow) && !authEnabled(auth) {
 		applog.Line("rpc", "SECURITY: JSON-RPC is reachable beyond loopback (rpcallowip or bind) without credentials; enabling rpc_cookie")
 		if !cfg.RpcCookie {
-			applyRPCCookieAuth(auth, chainDataDir)
+			if err := applyRPCCookieAuth(auth, chainDataDir); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return auth
+	if cfg.RpcCookie && !authEnabled(auth) {
+		return nil, fmt.Errorf("rpc_cookie: authentication file could not be written")
+	}
+	return auth, nil
 }
 
 func authEnabled(auth *rpc.RPCAuth) bool {
 	return auth != nil && strings.TrimSpace(auth.User) != ""
 }
 
-func applyRPCCookieAuth(auth *rpc.RPCAuth, chainDataDir string) {
+func applyRPCCookieAuth(auth *rpc.RPCAuth, chainDataDir string) error {
 	cookieAuth, cookiePath, err := rpc.WriteCookieAuth(chainDataDir)
 	if err != nil {
-		applog.Line("rpc", "rpc_cookie: "+err.Error()+" - RPC starting without auth")
-		return
+		applog.Line("rpc", "rpc_cookie: "+err.Error()+" - RPC will not start without authentication")
+		return err
 	}
 	auth.User = cookieAuth.User
 	auth.Password = cookieAuth.Password
 	RegisterRPCCookieRemoval(cookiePath)
 	applog.Line("rpc", "JSON-RPC HTTP Basic from "+cookiePath+" (user "+rpc.CookieUserName+")")
+	return nil
 }

@@ -6464,8 +6464,32 @@
   function setMetricFeeStat(el, v) {
     if (!el) return;
     const full = formatRelayDOGE(v);
-    el.textContent = full.replace(" DOGE/kB", " DOGE");
+    const shown = full.replace(" DOGE/kB", " DOGE");
+    el.textContent = shown;
     el.title = full;
+    if (window.DogeGoFormat && window.DogeGoFormat.markNumTip) {
+      window.DogeGoFormat.markNumTip(el, full);
+    }
+  }
+
+  function setMempoolCountStat(el, n) {
+    if (!el) return;
+    setCompactStat(el, Number(n) || 0, { integer: true });
+  }
+
+  function setMempoolBytesStat(el, bytes) {
+    if (!el) return;
+    const n = Number(bytes) || 0;
+    const full = n.toLocaleString() + " bytes";
+    if (n >= 1000000) {
+      el.textContent = (n / 1000000).toFixed(1) + " MB";
+    } else {
+      el.textContent = (n / 1024).toFixed(1) + " KB";
+    }
+    el.title = full;
+    if (window.DogeGoFormat && window.DogeGoFormat.markNumTip) {
+      window.DogeGoFormat.markNumTip(el, full);
+    }
   }
 
   let mpTxCache = [];
@@ -6473,12 +6497,51 @@
   let mpWaitTimer = 0;
   let mpPolicyExpiryH = 24;
   let mpPolicyBlockMinFee = 0.01;
+  const MP_TABLE_PAGE = 60;
+  let mpTableRows = [];
+  let mpTableOffset = 0;
+  let mpTableMatched = 0;
+  let mpTableSort = "txid";
+  let mpTableOrder = "asc";
+  let mpTableLoading = false;
+  let mpTableDone = false;
+  let mpTableSeq = -1;
+  let mpSizeHistogram = [];
 
   function formatMempoolFeeDOGE(v) {
     if (v == null || v === "") return "...";
     const n = Number(v);
     if (Number.isNaN(n)) return String(v);
     return n.toFixed(8).replace(/\.?0+$/, "") + " DOGE";
+  }
+
+  function setMempoolTotalFeeStat(el, v, note) {
+    if (!el) return;
+    const n = Number(v);
+    if (!isFinite(n)) {
+      el.textContent = "...";
+      el.removeAttribute("title");
+      if (window.DogeGoFormat && window.DogeGoFormat.clearCompactStat) {
+        window.DogeGoFormat.clearCompactStat(el);
+      }
+      return;
+    }
+    const exact = formatMempoolFeeDOGE(n);
+    const full = note ? exact + " · " + String(note) : exact;
+    let shown = exact;
+    if (Math.abs(n) >= 10000 && window.DogeGoFormat && window.DogeGoFormat.setCompactStat) {
+      window.DogeGoFormat.setCompactStat(el, n, { integer: false, maximumFractionDigits: 2, suffix: " DOGE" });
+      shown = el.textContent;
+    } else if (Math.abs(n) >= 1) {
+      shown = n.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " DOGE";
+      el.textContent = shown;
+    } else {
+      el.textContent = shown;
+    }
+    el.title = full;
+    if (shown !== exact && window.DogeGoFormat && window.DogeGoFormat.markNumTip) {
+      window.DogeGoFormat.markNumTip(el, full);
+    }
   }
 
   function formatMempoolWait(sec) {
@@ -6576,7 +6639,7 @@
     });
   }
 
-  function renderMempoolTxRows(txs, filter) {
+  function renderMempoolTxRows(txs, filter, indexBase) {
     const q = String(filter || "").trim().toLowerCase();
     const rows = (txs || []).filter((t) => {
       const id = String(t.txid || t.hash || "").toLowerCase();
@@ -6585,6 +6648,7 @@
     if (!rows.length) {
       return "<tr><td colspan=\"7\" class=\"label\">" + (q ? "No matching transactions" : "No unconfirmed transactions in the mempool") + "</td></tr>";
     }
+    const base = Number(indexBase) || 0;
     return rows.map((t, i) => {
       const id = t.txid || t.hash || "...";
       const sized = t.vsize != null ? t.vsize : t.size;
@@ -6594,7 +6658,7 @@
       const rate = t.fee_known && t.fee_rate != null ? formatRelayDOGE(t.fee_rate) : "...";
       const wait = t.orphan ? "parent" : (age != null ? formatMempoolWait(age) : "...");
       const walletCls = t.wallet ? " mp-wallet" : "";
-      return "<tr class=\"mp-tx-row" + walletCls + "\" data-txid=\"" + escHtml(id) + "\" title=\"Open in BlockStep\"><td>" + (i + 1) + "</td><td class=\"mono\">" + escHtml(id) + "</td><td>" + mempoolTxFlags(t) + "</td><td>" + vs + "</td><td>" + fee + "</td><td>" + rate + "</td><td class=\"mp-wait\" data-time=\"" + (t.time || "") + "\">" + wait + "</td></tr>";
+      return "<tr class=\"mp-tx-row" + walletCls + "\" data-txid=\"" + escHtml(id) + "\" title=\"Open in BlockStep\"><td>" + (base + i + 1) + "</td><td class=\"mono\">" + escHtml(id) + "</td><td>" + mempoolTxFlags(t) + "</td><td>" + vs + "</td><td>" + fee + "</td><td>" + rate + "</td><td class=\"mp-wait\" data-time=\"" + (t.time || "") + "\">" + wait + "</td></tr>";
     }).join("");
   }
 
@@ -6627,9 +6691,109 @@
   }
 
   async function loadMempoolDetail() {
-    const r = await fetchAPI("/api/mempool?limit=10000", 20000);
+    const r = await fetchAPI("/api/mempool?summary=1", 20000);
     if (!r.ok) return null;
     return r.json();
+  }
+
+  function mempoolTableURL(offset) {
+    const q = new URLSearchParams();
+    q.set("page", "1");
+    q.set("limit", String(MP_TABLE_PAGE));
+    q.set("offset", String(offset || 0));
+    q.set("sort", mpTableSort || "txid");
+    q.set("order", mpTableOrder || "asc");
+    if (mpTxFilter) q.set("q", mpTxFilter);
+    return "/api/mempool?" + q.toString();
+  }
+
+  function markMempoolSortButtons() {
+    document.querySelectorAll("#mp-tx-table .mp-sort").forEach((btn) => {
+      const on = btn.getAttribute("data-mp-sort") === mpTableSort;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("data-order", on ? (mpTableOrder === "desc" ? "▼" : "▲") : "");
+    });
+  }
+
+  function renderMempoolTablePage(reset) {
+    const tbody = $("mp-tx-body");
+    if (!tbody) return;
+    if (!mpTableRows.length) {
+      tbody.innerHTML = renderMempoolTxRows([], mpTxFilter);
+      bindMempoolTxRows();
+      return;
+    }
+    const start = reset ? 0 : Math.max(0, mpTableRows.length - MP_TABLE_PAGE);
+    const html = renderMempoolTxRows(mpTableRows.slice(reset ? 0 : start), mpTxFilter, reset ? 0 : start);
+    if (reset) tbody.innerHTML = html;
+    else tbody.insertAdjacentHTML("beforeend", html);
+    const more = tbody.querySelector(".mp-tx-more");
+    if (more) more.remove();
+    if (!mpTableDone) {
+      tbody.insertAdjacentHTML("beforeend", "<tr class=\"mp-tx-more\"><td colspan=\"7\">Scroll for more transactions</td></tr>");
+    }
+    bindMempoolTxRows();
+    ensureMempoolWaitTimer();
+    markMempoolSortButtons();
+  }
+
+  async function loadMempoolTablePage(reset) {
+    if (mpTableLoading) return;
+    if (!reset && mpTableDone) return;
+    mpTableLoading = true;
+    if (reset) {
+      mpTableRows = [];
+      mpTableOffset = 0;
+      mpTableDone = false;
+    }
+    try {
+      const r = await fetchAPI(mempoolTableURL(mpTableOffset), 20000);
+      if (!r.ok) return;
+      const mp = await r.json();
+      const next = Array.isArray(mp.transactions) ? mp.transactions : [];
+      mpTableMatched = Number(mp.transactions_matched != null ? mp.transactions_matched : mp.transactions_total) || next.length;
+      mpTableRows = reset ? next : mpTableRows.concat(next);
+      mpTableOffset = mpTableRows.length;
+      mpTableDone = next.length < MP_TABLE_PAGE || mpTableRows.length >= mpTableMatched;
+      mpTxCache = mpTableRows;
+      renderMempoolTablePage(reset);
+      const countLine = $("mp-tx-count-line");
+      if (countLine) {
+        const total = Number(mp.transactions_total != null ? mp.transactions_total : mpTableMatched) || mpTableMatched;
+        countLine.textContent = mpTableRows.length === total && !mpTxFilter
+          ? total + " pending transaction" + (total === 1 ? "" : "s") + " on this node."
+          : "Showing " + mpTableRows.length + " of " + mpTableMatched + " pending transactions on this node.";
+      }
+    } catch (_) {
+    } finally {
+      mpTableLoading = false;
+    }
+  }
+
+  function maybeLoadMoreMempoolRows() {
+    const wrap = $("mp-tx-scroll");
+    if (!wrap || mpTableLoading || mpTableDone) return;
+    if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 80) {
+      loadMempoolTablePage(false);
+    }
+  }
+
+  function renderMempoolSizeWave(hist) {
+    const host = $("chart-mempool-panel");
+    const P = window.DogeGoPulse;
+    if (!host) return;
+    const rows = Array.isArray(hist) ? hist : [];
+    const total = rows.reduce((n, b) => n + (Number(b && b.count) || 0), 0);
+    if (!total || !P) {
+      host.innerHTML = "";
+      return;
+    }
+    const series = rows.map((b, i) => ({ v: Number(b.count) || 0, i, k: b.label || "" }));
+    P.renderPlot(host, P.areaChart(series, {
+      aria: "Mempool transactions by virtual size",
+      format: (v) => P.fmt.nf(v) + " tx",
+      label: (p) => p.k || "",
+    }));
   }
 
   function fillMempoolPanel(mp) {
@@ -6656,6 +6820,8 @@
       $("mp-hero-count").textContent = String(size);
     }
     if ($("mp-hero-bytes")) $("mp-hero-bytes").textContent = bytesLabel;
+    setMempoolCountStat($("mp-hero-count"), size);
+    setMempoolBytesStat($("mp-hero-bytes"), bytes);
     const strip = $("mp-status-strip");
     const phase = $("mp-status-phase");
     if (strip && phase) {
@@ -6681,17 +6847,17 @@
       }
       if ($("mp-maxmempool")) {
         const cap = Number(mp.maxmempool);
-        $("mp-maxmempool").textContent = isFinite(cap) && cap > 0 ? (cap / 1000000).toFixed(0) + " MB" : "...";
+        if (isFinite(cap) && cap > 0) setMempoolBytesStat($("mp-maxmempool"), cap);
+        else $("mp-maxmempool").textContent = "...";
       }
       if ($("mp-orphans")) {
         const oc = Number(mp.dogego_orphan_tx_count != null ? mp.dogego_orphan_tx_count : mp.orphan_transactions_total) || 0;
         const maxO = Number(mp.dogego_max_orphan_tx) || 0;
         $("mp-orphans").textContent = maxO > 0 ? oc + " / " + maxO : String(oc);
+        $("mp-orphans").title = maxO > 0 ? oc + " orphans of " + maxO : String(oc);
       }
       if ($("mp-total-fee")) {
-        const tf = Number(mp.total_fee);
-        $("mp-total-fee").textContent = isFinite(tf) ? formatMempoolFeeDOGE(tf) : "...";
-        if (mp.dogego_total_fee_note) $("mp-total-fee").title = String(mp.dogego_total_fee_note);
+        setMempoolTotalFeeStat($("mp-total-fee"), mp.total_fee, mp.dogego_total_fee_note);
       }
     }
     if ($("mp-paused")) $("mp-paused").textContent = paused ? "paused" : "active";
@@ -6752,11 +6918,11 @@
       setCompactStat(anMp, Number(size) || 0, { integer: true, suffix: " tx" });
       anMp.title = size + " unconfirmed in mempool";
     }
-    if ($("mp-count")) $("mp-count").textContent = String(size);
+    if ($("mp-count")) setMempoolCountStat($("mp-count"), size);
     if ($("mp-count-label")) {
       $("mp-count-label").textContent = "Unconfirmed in mempool";
     }
-    if ($("mp-bytes")) $("mp-bytes").textContent = (bytes / 1024).toFixed(1) + " KB";
+    if ($("mp-bytes")) setMempoolBytesStat($("mp-bytes"), bytes);
     const syncNote = $("mp-sync-note");
     if (syncNote) {
       let note = "";
@@ -6796,68 +6962,83 @@
         }
       }
       mpTxCache = next;
-      const tbody = $("mp-tx-body");
-      if (tbody) {
-        tbody.innerHTML = renderMempoolTxRows(next, mpTxFilter);
-        bindMempoolTxRows();
-        ensureMempoolWaitTimer();
-      }
-      const countLine = $("mp-tx-count-line");
-      if (countLine) {
-        const total = Number(mp.transactions_total != null ? mp.transactions_total : size) || next.length;
-        const shown = next.length;
-        countLine.textContent = shown === total
-          ? shown + " pending transaction" + (shown === 1 ? "" : "s") + " on this node."
-          : "Showing " + shown + " of " + total + " pending transactions on this node.";
+      const seq = Number(mp.mempool_sequence);
+      const needTable = isPanelActive("mempool") && document.querySelector('[data-mp-panel="transactions"]:not([hidden])');
+      if (needTable && (mpTableSeq !== seq || !mpTableRows.length)) {
+        mpTableSeq = isFinite(seq) ? seq : mpTableSeq;
+        loadMempoolTablePage(true);
       }
     } else if (light) {
       const tbody = $("mp-tx-body");
-      if (tbody && (!mpTxCache || !mpTxCache.length)) {
+      if (tbody && (!mpTableRows || !mpTableRows.length)) {
         tbody.innerHTML = renderMempoolTxRows([], mpTxFilter);
       }
+    }
+    if (Array.isArray(mp.size_histogram) && mp.size_histogram.length) {
+      mpSizeHistogram = mp.size_histogram;
     }
     const txsForChart = (txs && txs.length) ? txs : (keepRows ? (mpTxCache || []) : ((countsFresh && Number(size) === 0) ? [] : (mpTxCache || [])));
     const sizes = txsForChart.map((t) => {
       const n = Number(t.vsize != null ? t.vsize : t.size);
       return isFinite(n) && n > 0 ? n : 0;
     }).filter((n) => n > 0);
+    const histTotal = (mpSizeHistogram || []).reduce((n, b) => n + (Number(b && b.count) || 0), 0);
     const canvas = $("chart-mempool");
     const ovDist = $("chart-ov-mempool-dist");
+    const histCounts = (mpSizeHistogram || []).map((b) => Number(b && b.count) || 0);
+    const canvasSizes = sizes.length ? sizes : histCounts;
     if (canvas) {
-      if (sizes.length === 0) {
+      if (canvasSizes.length === 0 || canvasSizes.every((n) => !n)) {
         sigMempool = "";
         chartMempool = destroyChart(chartMempool);
       } else {
-        const sig = sizes.join(",");
+        const sig = canvasSizes.join(",");
         if (sig !== sigMempool || !chartMempool) {
           sigMempool = sig;
-          chartMempool = renderMempoolChart(canvas, chartMempool, "ov", sizes);
+          chartMempool = renderMempoolChart(canvas, chartMempool, "ov", canvasSizes);
         }
       }
     }
     const ovDistWrap = $("ov-mempool-dist-wrap");
     const ovDistEmpty = $("ov-mempool-dist-empty");
-    if (ovDistWrap) ovDistWrap.hidden = sizes.length === 0;
+    const ovHasDist = sizes.length > 0 || histTotal > 0;
+    if (ovDistWrap) ovDistWrap.hidden = !ovHasDist;
     if (ovDistEmpty) {
-      ovDistEmpty.hidden = sizes.length > 0;
-      if (sizes.length === 0) {
+      ovDistEmpty.hidden = ovHasDist;
+      if (!ovHasDist) {
         const tracked = Math.max(txsForChart.length, Number(size) || 0);
         ovDistEmpty.textContent = tracked > 0
           ? tracked + " unconfirmed transaction" + (tracked === 1 ? "" : "s") + " have no virtual size yet."
           : "No unconfirmed transactions.";
       }
     }
-    if (ovDist) renderPulseMempoolSizes(ovDist, sizes);
-    const panCanvas = $("chart-mempool-panel");
+    if (ovDist) {
+      if (sizes.length) renderPulseMempoolSizes(ovDist, sizes);
+      else if (histTotal > 0) {
+        const P = window.DogeGoPulse;
+        if (P) {
+          P.renderPlot(ovDist, P.columnChart(mpSizeHistogram.map((b) => ({
+            k: b.label, v: Number(b.count) || 0,
+          })), { aria: "Waiting transactions by virtual size", format: (v) => P.fmt.nf(v) + " tx" }));
+        }
+      } else {
+        renderPulseMempoolSizes(ovDist, []);
+      }
+    }
     const pan = document.getElementById("panel-mempool");
     const emptyEl = $("mp-size-empty");
     const wrapEl = $("mp-size-chart-wrap");
-    if (emptyEl) emptyEl.hidden = sizes.length > 0;
-    if (wrapEl) wrapEl.hidden = sizes.length === 0;
-    if (panCanvas && pan && pan.classList.contains("active") && sizes.length > 0) {
-      chartMempoolPanel = renderMempoolChart(panCanvas, chartMempoolPanel, "panel", sizes);
-    } else if (sizes.length === 0) {
-      chartMempoolPanel = destroyChart(chartMempoolPanel);
+    const chartCount = histTotal > 0 ? histTotal : sizes.length;
+    if (emptyEl) emptyEl.hidden = chartCount > 0;
+    if (wrapEl) wrapEl.hidden = chartCount === 0;
+    if (pan && pan.classList.contains("active") && chartCount > 0) {
+      if (histTotal > 0) renderMempoolSizeWave(mpSizeHistogram);
+      else if (sizes.length) {
+        renderMempoolSizeWave(mempoolSizeBuckets(sizes).map((b) => ({ label: b.k, count: b.v })));
+      }
+    } else if (chartCount === 0) {
+      const host = $("chart-mempool-panel");
+      if (host) host.innerHTML = "";
     }
   }
 
@@ -13193,9 +13374,13 @@
     if (!s) return false;
     const boot = s.dogego_boot;
     if (boot && boot.ready === true) return true;
+    if (boot && boot.ready === false) {
+      applyBootProgress(s);
+      return false;
+    }
     const elapsed = Date.now() - PAGE_LOAD;
-    // Allow entering the dashboard smoothly after initial splash (1.8s) even while
-    // files or snapshots load in background: sync-dock and wallet sync strip show live progress.
+    // If the node did not send boot state, keep the short splash so a slow first
+    // paint does not look stuck.
     if (elapsed > 1800) return true;
     if (boot && boot.ready === false && elapsed < BOOT_GRACE_MS) {
       applyBootProgress(s);
@@ -15651,15 +15836,31 @@
   initSubTabs();
   const mpFilter = $("mp-tx-filter");
   if (mpFilter) {
+    let mpFilterTimer = 0;
     mpFilter.addEventListener("input", () => {
       mpTxFilter = mpFilter.value;
-      const tbody = $("mp-tx-body");
-      if (tbody) {
-        tbody.innerHTML = renderMempoolTxRows(mpTxCache, mpTxFilter);
-        bindMempoolTxRows();
-      }
+      clearTimeout(mpFilterTimer);
+      mpFilterTimer = setTimeout(() => loadMempoolTablePage(true), 180);
     });
   }
+  document.querySelectorAll("#mp-tx-table .mp-sort").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-mp-sort") || "txid";
+      if (mpTableSort === key) mpTableOrder = mpTableOrder === "asc" ? "desc" : "asc";
+      else {
+        mpTableSort = key;
+        mpTableOrder = key === "time" || key === "feerate" || key === "vsize" || key === "flags" ? "desc" : "asc";
+      }
+      loadMempoolTablePage(true);
+    });
+  });
+  const mpScroll = $("mp-tx-scroll");
+  if (mpScroll) mpScroll.addEventListener("scroll", maybeLoadMoreMempoolRows);
+  document.querySelectorAll("[data-mp-sub]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.getAttribute("data-mp-sub") === "transactions") loadMempoolTablePage(true);
+    });
+  });
 
   function scrollToFeatAnchor(id) {
     const el = $(id);
@@ -21740,9 +21941,10 @@
     try {
       const body = await walletRotate("finalize");
       rotateArchivePath = body.archive_path || "";
-      setRotateOut("Rotation complete.\nNew address: " + body.new_address + "\nOld wallet archived at:\n" + rotateArchivePath + "\n\nDelete the archive only after you confirm funds on the new address.", false);
+      setRotateOut("Rotation complete.\nNew address: " + body.new_address + "\nOld wallet archived at:\n" + rotateArchivePath + "\n\nA full rescan is running so the new addresses show their coins.\nDelete the archive only after you confirm funds on the new address.", false);
       const rm = $("wallet-rotate-remove-archive");
       if (rm) rm.hidden = !rotateArchivePath;
+      void startWalletRescan(true);
       refresh();
       refreshWalletAddressBookIfOpen();
     } catch (e) {
@@ -21753,8 +21955,7 @@
     try {
       await walletRotate("cancel");
       rotateArchivePath = "";
-      setRotateOut("Rotation cancelled.", false);
-      ["wallet-rotate-sweep", "wallet-rotate-verify", "wallet-rotate-finalize"].forEach((id) => { const b = $(id); if (b) b.disabled = true; });
+      setRotateOut("Rotation paused. The new address is kept because coins may already have been sent there. Finalize after the sweep, or keep using the current wallet.", false);
       const rm = $("wallet-rotate-remove-archive");
       if (rm) rm.hidden = true;
     } catch (e) {

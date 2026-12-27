@@ -5,34 +5,18 @@
 
 package mempool
 
-import "dogego/wire"
-
 // SpenderOfOutpoint returns the display txid of a pooled tx spending prevTxid:vout, or "" if none.
 func (p *Pool) SpenderOfOutpoint(rpcPrevTxid string, vout uint32) string {
-	p.mu.Lock()
-	blobs := make([][]byte, 0, len(p.raw))
-	for _, v := range p.raw {
-		blobs = append(blobs, v)
+	if p == nil {
+		return ""
 	}
-	p.mu.Unlock()
-	for _, raw := range blobs {
-		tx, err := wire.DeserializeTx(raw)
-		if err != nil {
-			continue
-		}
-		for _, in := range tx.Vin {
-			if isNullOutpoint(in) {
-				continue
-			}
-			if in.PrevIdx != vout {
-				continue
-			}
-			if txidDisplayHex(in.PrevHash) == rpcPrevTxid {
-				return txidDisplayHex(tx.TxHash())
-			}
-		}
+	hash, ok := displayTxidToWire(rpcPrevTxid)
+	if !ok {
+		return ""
 	}
-	return ""
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.spenderLocked(hash, vout)
 }
 
 // MempoolDescendantCount returns the number of in-mempool descendants (excluding the seed tx).

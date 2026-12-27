@@ -101,13 +101,16 @@ func isNilIface(v interface{}) bool {
 	return rv.Kind() == reflect.Ptr && rv.IsNil()
 }
 
-// ConnectBlockPrevOutView builds the prevout view for ConnectBlock (UTXO cache checked before tx index).
+// ConnectBlockPrevOutView builds the prevout view for ConnectBlock.
+// Only the unspent set is used. The transaction index still holds spent coins,
+// so falling back to it would accept a second spend of the same output.
 func ConnectBlockPrevOutView(index TxIndexer, raw RawBlockGetter, utxo UtxoOutpointSource) PrevOutView {
-	var uv PrevOutView
-	if utxo != nil {
-		uv = UtxoPrevOutView{Source: utxo}
+	_ = index
+	_ = raw
+	if utxo == nil {
+		return nil
 	}
-	return admissionPrevOutView(nil, uv, index, raw)
+	return UtxoPrevOutView{Source: utxo}
 }
 
 func admissionPrevOutView(pool MempoolPool, utxo PrevOutView, index TxIndexer, raw RawBlockGetter) PrevOutView {

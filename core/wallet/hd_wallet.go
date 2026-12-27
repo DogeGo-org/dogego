@@ -850,6 +850,11 @@ func (w *Disk) ContainsAddress(addr string) bool {
 			return true
 		}
 	}
+	for _, pk := range w.hdPubScripts {
+		if chain.ScriptPubKeyAddress(pk, w.addrVer, 0) == addr {
+			return true
+		}
+	}
 	if !w.hdEnabled() {
 		return false
 	}

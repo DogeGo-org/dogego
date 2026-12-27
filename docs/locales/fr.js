@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> ou <code>./dogego node -network mainnet</code>",
     "step3Title": "Ouvrir le tableau de bord",
     "step3Body": "Navigateur sur <code>localhost:2013</code>. Le premier lancement ouvre l'assistant de configuration.",
-    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.3-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
+    "note": "Le user-agent P2P annonce <code>/DogeGo:0.1.4-beta/</code> sur le réseau. Pas Shibetoshi, et pas Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "En cours",
     "logAria": "Journal de démarrage du nœud",
     "lines": [
-      "DogeGo 0.1.3-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
+      "DogeGo 0.1.4-beta (1.14.9) · Nœud Dogecoin complet bien plus rapide",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  assistant de config au premier lancement",
       "JSON-RPC  http://127.0.0.1:22555/  (auth cookie si activée)",
@@ -533,7 +533,7 @@
       },
       "disk": {
         "title": "Garde-fou espace disque",
-        "body": "Surveille l'espace libre sur le volume datadir (environ toutes les 30 s). À <strong>1 Gio ou moins</strong>, la bannière Vue d'ensemble et la notification tray/bureau optionnelle vous avertissent; le téléchargement des corps de blocs complets est <strong>en pause</strong> jusqu'à ce qu'il reste plus de 1 Gio libre (reprise automatique après libération ou agrandissement du disque). La sync des en-têtes peut continuer."
+        "body": "Surveille l'espace libre sur le volume datadir (environ toutes les 30 s). À <strong>4 Gio ou moins</strong>, la bannière Vue d'ensemble et la notification tray/bureau optionnelle vous avertissent; le téléchargement des corps de blocs complets est <strong>en pause</strong> jusqu'à ce qu'il reste plus de 4 Gio libre (reprise automatique après libération ou agrandissement du disque). La sync des en-têtes peut continuer. À <strong>2 Gio ou moins</strong>, le nœud s'arrête proprement."
       },
       "firewall": {
         "title": "Pare-feu et prévol",
@@ -921,7 +921,7 @@
   "footer": {
     "tagline": "Nœud Dogecoin complet bien plus rapide, écrit en Go et opéré depuis votre navigateur.",
     "uaLabel": "User-agent P2P",
-    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.3-beta(votre-note)/</code>",
+    "uaNote": "Annonce DogeGo sur le réseau. Pas Shibetoshi, et pas Dogecoin Core. Commentaire optionnel : <code>/DogeGo:0.1.4-beta(votre-note)/</code>",
     "productHeading": "Produit",
     "productFullnode": "Nœud complet",
     "productRoadmap": "Roadmap",
@@ -936,7 +936,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Ports et réseaux",
-    "copyright": "DogeGo v0.1.3-beta · Nœud Dogecoin · dogego.org",
+    "copyright": "DogeGo v0.1.4-beta · Nœud Dogecoin · dogego.org",
     "disclaimer": "Les règles mainnet suivent Dogecoin Core (pas de forks de protocole). DogeGo Core est un code séparé, avec un stockage Go natif. Auto-certification facultative via l'onglet Docs (section Fonctions) / dogego cert live-soak.",
     "devDocs": "Documentation",
     "devCredits": "Remerciements"

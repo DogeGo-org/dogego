@@ -272,7 +272,11 @@ func TestMempoolDashboardScriptShowsMonitorColumns(t *testing.T) {
 		"formatMempoolWait",
 		"wallet === \"sent\"",
 		"wallet === \"received\"",
-		"/api/mempool?limit=10000",
+		"/api/mempool?summary=1",
+		"size_histogram",
+		"loadMempoolTablePage",
+		"data-mp-sort",
+		"setMempoolTotalFeeStat",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("app.js missing %q", want)
@@ -283,7 +287,7 @@ func TestMempoolDashboardScriptShowsMonitorColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(index)
-	for _, want := range []string{"Fee rate", "In mempool", "mp-fullrbf", "mp-expiry", "mp-total-fee", "mp-miner-floor", "mp-nonstandard", "app.js?v=pos3"} {
+	for _, want := range []string{"Fee rate", "In mempool", "mp-fullrbf", "mp-expiry", "mp-total-fee", "mp-miner-floor", "mp-nonstandard", "app.js?v=mpui2", "mp-kpi-row", "data-mp-sort=\"feerate\""} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html missing %q", want)
 		}
@@ -514,5 +518,63 @@ func TestMempoolFeeCacheKeepsResolvedRows(t *testing.T) {
 	rows := mempoolRowsByTxID(t, MempoolDetailForAPIWithStore(pool, 10, config.File{}, nil, nil, nil, nil, store.NewUtxoCache(), 0, nil))
 	if rows[id]["fee_known"] != true || rows[id]["fee"] != 0.01 {
 		t.Fatalf("resolved fee was looked up again: known=%v fee=%v", rows[id]["fee_known"], rows[id]["fee"])
+	}
+}
+
+func TestMempoolDetailSummaryHistogramAndPagedSort(t *testing.T) {
+	pool := mempool.New(20)
+	for i := 0; i < 5; i++ {
+		// Test-only fixture: unique coinbase-shaped txs with different sizes.
+		tx := &wire.Tx{
+			Version: 1,
+			Vin:     []wire.TxIn{{PrevIdx: 0xffffffff, Sequence: wire.SequenceFinal, Script: []byte{byte(i + 1), 0x51, 0x52, byte(i)}}},
+			Vout:    []wire.TxOut{{Value: 1, PkScript: []byte{0x51}}},
+		}
+		raw, err := tx.Serialize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.Add(raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sum := mempoolDetailForAPIQuery(pool, config.File{}, nil, nil, nil, nil, nil, 0, nil, mempoolDetailQuery{SummaryOnly: true})
+	rows, _ := sum["transactions"].([]map[string]any)
+	if len(rows) != 0 {
+		t.Fatalf("summary returned %d rows", len(rows))
+	}
+	hist, _ := sum["size_histogram"].([]map[string]any)
+	if len(hist) == 0 {
+		t.Fatal("summary missing size histogram")
+	}
+	total := 0
+	for _, b := range hist {
+		n, _ := b["count"].(int)
+		total += n
+	}
+	if total != 5 {
+		t.Fatalf("histogram count %d want 5", total)
+	}
+	page := mempoolDetailForAPIQuery(pool, config.File{}, nil, nil, nil, nil, nil, 0, nil, mempoolDetailQuery{
+		Limit: 2, Offset: 0, Sort: "vsize", Order: "desc", Paged: true,
+	})
+	got, _ := page["transactions"].([]map[string]any)
+	if len(got) != 2 {
+		t.Fatalf("page rows %d want 2", len(got))
+	}
+	if page["transactions_matched"] != 5 {
+		t.Fatalf("matched %v", page["transactions_matched"])
+	}
+	v0, _ := got[0]["vsize"].(int)
+	v1, _ := got[1]["vsize"].(int)
+	if v0 < v1 {
+		t.Fatalf("vsize desc page %d then %d", v0, v1)
+	}
+	filtered := mempoolDetailForAPIQuery(pool, config.File{}, nil, nil, nil, nil, nil, 0, nil, mempoolDetailQuery{
+		Limit: 10, Sort: "txid", Order: "asc", Query: got[0]["txid"].(string)[:8], Paged: true,
+	})
+	match, _ := filtered["transactions"].([]map[string]any)
+	if len(match) == 0 {
+		t.Fatal("txid filter returned no rows")
 	}
 }

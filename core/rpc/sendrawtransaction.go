@@ -70,7 +70,9 @@ func execSendRawTransaction(pool *mempool.Pool, txIndex *store.TxIndex, blocks *
 	inMempool := pool.ContainsTxID(rpcTxid)
 	if !inMempool && !allowUnverified {
 		adm := newMempoolAdmission(pool, txIndex, blocks, j, paths, net)
-		if err := acceptMempoolTxRPC(raw, tx, pool, paths, adm); err != nil {
+		// Check first. The accept path below adds the tx, and a later max-fee refusal
+		// must not leave it in the pool.
+		if err := consensus.CheckMempoolTxAdmission(tx, adm); err != nil {
 			code, msg := consensus.SendRawTransactionRPCError(err)
 			return nil, code, msg
 		}
@@ -83,6 +85,11 @@ func execSendRawTransaction(pool *mempool.Pool, txIndex *store.TxIndex, blocks *
 				}
 			}
 		}
+		if err := acceptMempoolTxRPC(raw, tx, pool, paths, adm); err != nil {
+			code, msg := consensus.SendRawTransactionRPCError(err)
+			return nil, code, msg
+		}
+		inMempool = pool.ContainsTxID(rpcTxid)
 	}
 	if !inMempool {
 		view := mempoolAdmissionView(pool, txIndex, blocks)

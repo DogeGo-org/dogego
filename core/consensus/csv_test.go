@@ -38,8 +38,6 @@ func TestVerifyScriptP2SHCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inner := append([]byte{0x76, 0xa9, 0x14}, h160[:]...)
-	inner = append(inner, 0x88, 0xac)
 	spend := &wire.Tx{
 		Version: 2,
 		Vin: []wire.TxIn{{
@@ -49,7 +47,7 @@ func TestVerifyScriptP2SHCSV(t *testing.T) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: []byte{0x51}}},
 	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

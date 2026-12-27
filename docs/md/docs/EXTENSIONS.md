@@ -94,7 +94,7 @@ HTTP API (dashboard PIN when configured):
 | `/api/extensions/uninstall` | POST `{ "id", "remove_data" }` |
 | `/api/extensions/panel?id=<extension-id>` | GET extension status panel (invokes extension `ui.status_method` RPC) |
 | `/api/extensions/docs?path=` or `?id=` | GET extension markdown docs |
-| `/api/ext/{extension.id}/…` | Generic HTTP gateway → extension RPC `httphandle` (e.g. doginals wallet REST) |
+| `/api/ext/{extension.id}/…` | Generic HTTP gateway → extension RPC `httphandle` (e.g. doginals wallet REST). `GET`/`HEAD` are loopback-only except `/api/ext/dogego.pos/shop/`. Writes need dashboard unlock. |
 
 ## Manifest (`dogego.extension.json`)
 

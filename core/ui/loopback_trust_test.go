@@ -22,8 +22,8 @@ func TestIsLoopbackTrustsPrivateWhenEnabled(t *testing.T) {
 	}
 
 	t.Setenv("DOGEGO_TRUST_PRIVATE_CLIENTS", "1")
-	if !isLoopback(req) {
-		t.Fatal("private client should be trusted when DOGEGO_TRUST_PRIVATE_CLIENTS=1")
+	if isLoopback(req) {
+		t.Fatal("private client must still need a dashboard PIN session")
 	}
 
 	req.RemoteAddr = "127.0.0.1:4321"
@@ -50,8 +50,8 @@ func TestIsLoopbackTrustsPrivateWhenEnabled(t *testing.T) {
 		"[fe80::1]:9",
 	} {
 		req.RemoteAddr = addr
-		if !isLoopback(req) {
-			t.Fatalf("want trusted private/link-local for %s", addr)
+		if isLoopback(req) {
+			t.Fatalf("private/link-local %s must not be trusted without a PIN session", addr)
 		}
 	}
 }

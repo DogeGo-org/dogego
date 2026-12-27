@@ -34,6 +34,7 @@ func CountSigOps(script []byte, accurate bool) int {
 	)
 	n := 0
 	i := 0
+	lastOp := byte(0)
 	for i < len(script) {
 		op := script[i]
 		i++
@@ -62,17 +63,13 @@ func CountSigOps(script []byte, accurate bool) int {
 		case op == opCheckSig, op == opCheckSigVerify:
 			n++
 		case op == opCheckMultiSig, op == opCheckMultiSigVerify:
-			if accurate && i > 1 {
-				j := i - 2
-				if script[j] >= 0x51 && script[j] <= 0x60 {
-					n += int(script[j] - 0x50)
-				} else {
-					n += 20
-				}
+			if accurate && lastOp >= 0x51 && lastOp <= 0x60 {
+				n += int(lastOp - 0x50)
 			} else {
 				n += 20
 			}
 		}
+		lastOp = op
 	}
 	return n
 }

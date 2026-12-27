@@ -28,23 +28,34 @@ func (p *Pool) MinRelayFeePerKB() uint64 {
 	if p == nil {
 		return 0
 	}
+	now := time.Now().Unix()
+	p.mu.RLock()
+	needDecay := !p.blockSinceLastRollingFeeBump && p.rollingMinFeePerKB > 0 && now > p.lastRollingFeeUpdate+10
+	if !needDecay {
+		rate := p.minRelayFeeRateLocked()
+		p.mu.RUnlock()
+		return rate
+	}
+	p.mu.RUnlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.blockSinceLastRollingFeeBump || p.rollingMinFeePerKB <= 0 {
-		return uint64(p.rollingMinFeePerKB)
+		return p.minRelayFeeRateLocked()
 	}
 	incr := float64(p.incrementalRelayFeePerKB)
 	if incr < 1 {
 		incr = defaultIncrementalRelayFeePerKB
 	}
-	now := time.Now().Unix()
 	if now > p.lastRollingFeeUpdate+10 {
 		halflife := float64(RollingFeeHalflifeSeconds)
-		n := len(p.raw)
+		used, limit := p.rawBytes, p.maxBytes
 		if p.max > 0 {
-			if n < p.max/4 {
+			used, limit = len(p.raw), p.max
+		}
+		if limit > 0 {
+			if used < limit/4 {
 				halflife /= 4
-			} else if n < p.max/2 {
+			} else if used < limit/2 {
 				halflife /= 2
 			}
 		}
@@ -55,6 +66,17 @@ func (p *Pool) MinRelayFeePerKB() uint64 {
 			p.rollingMinFeePerKB = 0
 			return 0
 		}
+	}
+	return p.minRelayFeeRateLocked()
+}
+
+func (p *Pool) minRelayFeeRateLocked() uint64 {
+	if p.blockSinceLastRollingFeeBump || p.rollingMinFeePerKB <= 0 {
+		return uint64(p.rollingMinFeePerKB)
+	}
+	incr := float64(p.incrementalRelayFeePerKB)
+	if incr < 1 {
+		incr = defaultIncrementalRelayFeePerKB
 	}
 	rate := p.rollingMinFeePerKB
 	if rate < incr {

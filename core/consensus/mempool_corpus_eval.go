@@ -130,32 +130,13 @@ func evalPackageAncestorLimit() error {
 }
 
 func evalPackageDescendantLimit() error {
-	pool := mempool.New(100)
-	var prevHash [32]byte
-	prevHash[0] = 0xaa
-	for i := 0; i < 25; i++ {
-		tx := &wire.Tx{
-			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-			Vout:    []wire.TxOut{{Value: 50_000_000, PkScript: fixtureP2PKHScript()}},
-		}
-		raw, err := tx.Serialize()
-		if err != nil {
-			return err
-		}
-		if err := pool.Add(raw); err != nil {
-			return err
-		}
-		prevHash = tx.TxHash()
+	pool, extra, err := descendantLimitPool()
+	if err != nil {
+		return err
 	}
 	sizes, err := pool.BuildMempoolSizes()
 	if err != nil {
 		return err
-	}
-	extra := &wire.Tx{
-		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-		Vout:    []wire.TxOut{{Value: fixtureChildOutValue(), PkScript: fixtureP2PKHScript()}},
 	}
 	return CheckMempoolPackageLimits(extra, pool, sizes, 25, 25, 101)
 }

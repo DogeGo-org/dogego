@@ -25,9 +25,32 @@ func AcceptMempoolTxAdmission(tx *wire.Tx, adm MempoolAdmission) error {
 	return acceptMempoolTx(tx, adm, true)
 }
 
+// CheckMempoolTxAdmission is AcceptMempoolTxAdmission as a dry run: transactions that tx
+// would replace stay in the pool (Core testmempoolaccept).
+func CheckMempoolTxAdmission(tx *wire.Tx, adm MempoolAdmission) error {
+	return checkMempoolTx(tx, adm, true)
+}
+
+// acceptMempoolTx evicts replaced transactions only after every check has passed. The
+// replacement rules are applied again at that point, because the pool may have changed
+// while scripts were verified.
 func acceptMempoolTx(tx *wire.Tx, adm MempoolAdmission, verifyScript bool) error {
+	if err := checkMempoolTx(tx, adm, verifyScript); err != nil {
+		return err
+	}
+	if adm.RBFPool == nil {
+		return nil
+	}
+	return TryResolveMempoolRBFConflicts(tx, adm.RBFPool, adm.View, adm.FullRBF)
+}
+
+// checkMempoolTx runs all admission checks without changing the pool.
+func checkMempoolTx(tx *wire.Tx, adm MempoolAdmission, verifyScript bool) error {
 	if tx == nil {
 		return fmt.Errorf("consensus: nil transaction")
+	}
+	if pool, ok := adm.Pool.(mempoolContainsPool); ok && pool.ContainsTxID(txidDisplayFromLE(tx.TxHash())) {
+		return ErrTxInMempool
 	}
 	if IsCoinbaseTx(tx) {
 		return ErrMempoolCoinbase
@@ -49,7 +72,8 @@ func acceptMempoolTx(tx *wire.Tx, adm MempoolAdmission, verifyScript bool) error
 	if err := adm.CheckSpendConflicts(tx); err != nil {
 		return err
 	}
-	if pkg, ok := adm.Pool.(MempoolPackagePool); ok {
+	// Count limits only concern chains of unconfirmed txs. Most payments have none.
+	if pkg, ok := adm.Pool.(MempoolPackagePool); ok && mayHavePooledParent(adm.Pool, tx) {
 		var sizes map[string]int
 		if ap, ok := adm.Pool.(MempoolAncestorPackagePool); ok {
 			sizes, _ = ap.BuildMempoolSizes()
@@ -117,7 +141,11 @@ func (a MempoolAdmission) CheckFinal(tx *wire.Tx) error {
 	if a.Journal == nil {
 		return nil
 	}
-	ctx, err := LockTimeContextForNextBlock(a.Journal, true)
+	nextHeight := int64(0)
+	if tip, err := a.Journal.TipHeight(); err == nil {
+		nextHeight = tip + 1
+	}
+	ctx, err := LockTimeContextForNextBlock(a.Journal, CSVActiveAt(nextHeight, a.Net))
 	if err != nil {
 		return err
 	}

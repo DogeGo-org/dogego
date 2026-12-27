@@ -10,11 +10,27 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 )
 
 // MaxMessagePayload is the largest P2P payload accepted on the wire (32 MiB).
 const MaxMessagePayload = 32 * 1024 * 1024
+
+// MaxPayloadForCommand is the per-command cap. Blocks and header batches keep
+// the 32 MiB ceiling because AuxPoW parents can be large. Other commands are smaller.
+func MaxPayloadForCommand(cmd string) uint32 {
+	switch strings.ToLower(strings.TrimSpace(cmd)) {
+	case "block", "cmpctblock", "headers", "getheaders", "merkleblock", "blocktxn":
+		return MaxMessagePayload
+	case "tx":
+		return 1 << 20
+	case "inv", "getdata", "notfound", "addr", "addrv2", "getblocks":
+		return 2 << 20
+	default:
+		return 1 << 20
+	}
+}
 
 // MsgReader reads framed P2P messages from one connection and survives read
 // deadline timeouts. ReadMessage on a bare net.Conn loses the bytes io.ReadFull
@@ -115,7 +131,8 @@ func (m *MsgReader) ReadMessage(magic [4]byte) (string, []byte, error) {
 			return "", nil, err
 		}
 		n := binary.LittleEndian.Uint32(m.hdr[16:20])
-		if n > MaxMessagePayload {
+		cmd := strings.TrimRight(string(m.hdr[4:16]), "\x00")
+		if n > MaxPayloadForCommand(cmd) {
 			m.resetLocked()
 			return "", nil, fmt.Errorf("oversized message %d", n)
 		}

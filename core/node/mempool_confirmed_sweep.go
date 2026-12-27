@@ -42,8 +42,10 @@ func dropMempoolTxsAlreadyInChain(bs *BlockStoreCtx, pool *mempool.Pool, orphans
 					continue
 				}
 				if _, _, lerr := ix.Lookup(id); lerr == nil {
-					if cluster, rerr := pool.RemoveCluster(id); rerr == nil && len(cluster) > 0 {
-						n += len(cluster)
+					// Core removeForBlock drops the confirmed tx only. Children that
+					// spend its outputs stay in the pool.
+					if pool.RemoveByTxID(id) {
+						n++
 					}
 					continue
 				}

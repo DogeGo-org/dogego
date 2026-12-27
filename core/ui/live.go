@@ -18,6 +18,7 @@ import (
 
 	"dogego/applog"
 	"dogego/diskspace"
+	"dogego/mempool"
 	"dogego/mempressure"
 	"dogego/mining"
 	"dogego/pow"
@@ -863,9 +864,10 @@ func refreshLiveMempoolCounts(pool interface {
 	if pool == nil {
 		return mp, nil
 	}
-	n := pool.Count()
-	nbytes := pool.TotalBytes()
-	seq := int64(pool.ChangeSequence())
+	n, nbytes, seq, paused, ready := poolLiveCounts(pool)
+	if !ready {
+		return mp, nil
+	}
 	if sum != nil {
 		sum["mempool_txs"] = n
 		sum["mempool_bytes"] = nbytes
@@ -888,7 +890,7 @@ func refreshLiveMempoolCounts(pool interface {
 	mp["size"] = n
 	mp["bytes"] = nbytes
 	mp["mempool_sequence"] = seq
-	mp["paused"] = pool.Paused()
+	mp["paused"] = paused
 	mp["dogego_live_overlay"] = true
 	mp["dogego_counts_fresh"] = true
 	rows, hasRows := transactionRows(mp["transactions"])
@@ -909,6 +911,27 @@ func refreshLiveMempoolCounts(pool interface {
 		return mp, nil
 	}
 	return mp, b
+}
+
+// poolLiveCounts reads mempool counters without blocking the dashboard. A stub
+// used by tests has no TryLiveStats and falls back to the blocking getters.
+func poolLiveCounts(pool interface {
+	Count() int
+	TotalBytes() int
+	ChangeSequence() uint64
+	Paused() bool
+}) (n int, nbytes int, seq int64, paused bool, ready bool) {
+	if pool == nil {
+		return 0, 0, 0, false, false
+	}
+	if p, ok := pool.(*mempool.Pool); ok {
+		st, got := p.TryLiveStats()
+		if !got {
+			return 0, 0, 0, false, false
+		}
+		return st.Count, st.Bytes, int64(st.Seq), st.Paused, true
+	}
+	return pool.Count(), pool.TotalBytes(), int64(pool.ChangeSequence()), pool.Paused(), true
 }
 
 func transactionRows(v any) ([]any, bool) {
@@ -1771,7 +1794,9 @@ func warmingSummaryFromManifest(cfg StartConfig) map[string]any {
 	}
 	mp := 0
 	if cfg.Pool != nil {
-		mp = cfg.Pool.Count()
+		if st, ok := cfg.Pool.TryLiveStats(); ok {
+			mp = st.Count
+		}
 	}
 	orphanTxs := 0
 	if cfg.OrphanCount != nil {
@@ -2108,9 +2133,11 @@ func freshenSummaryMap(sum map[string]any, cfg StartConfig) {
 		sum["connections"] = total
 	}
 	if cfg.Pool != nil {
-		sum["mempool_txs"] = cfg.Pool.Count()
-		sum["mempool_bytes"] = cfg.Pool.TotalBytes()
-		sum["mempool_sequence"] = int64(cfg.Pool.ChangeSequence())
+		if st, ok := cfg.Pool.TryLiveStats(); ok {
+			sum["mempool_txs"] = st.Count
+			sum["mempool_bytes"] = st.Bytes
+			sum["mempool_sequence"] = int64(st.Seq)
+		}
 	}
 	patchLiveRuntimeFlags(sum, cfg)
 	sum["dogego_boot"] = store.BootStatusSnapshot()
@@ -2125,6 +2152,16 @@ func healCaughtUpDashboard(sum map[string]any) {
 		return
 	}
 	refreshDownloadProgressFields(sum)
+	if boot, ok := sum["dogego_boot"].(store.BootStatus); ok && !boot.Ready && boot.Stage != "" {
+		return
+	}
+	if boot, ok := sum["dogego_boot"].(map[string]any); ok {
+		ready, _ := boot["ready"].(bool)
+		stage, _ := boot["stage"].(string)
+		if !ready && stage != "" {
+			return
+		}
+	}
 	tip, okTip := summaryInt64(sum["tip_height"])
 	active, okActive := summaryInt64(sum["chain_active_height"])
 	cont, okCont := summaryInt64(sum["contiguous_raw_height"])
@@ -2207,9 +2244,27 @@ func overlayLiveCounts(cfg StartConfig, liveB []byte) []byte {
 	}
 	changed := true
 	if cfg.Pool != nil {
-		n := cfg.Pool.Count()
-		nbytes := cfg.Pool.TotalBytes()
-		seq := int64(cfg.Pool.ChangeSequence())
+		st, ready := cfg.Pool.TryLiveStats()
+		if !ready {
+			st = mempool.LiveStats{}
+			if cur, ok := summaryInt64(sum["mempool_txs"]); ok {
+				st.Count = int(cur)
+			}
+			if cur, ok := summaryInt64(sum["mempool_bytes"]); ok {
+				st.Bytes = int(cur)
+			}
+			if cur, ok := summaryInt64(sum["mempool_sequence"]); ok {
+				st.Seq = uint64(cur)
+			}
+			if mp0, _ := live["mempool"].(map[string]any); mp0 != nil {
+				if paused, ok := mp0["paused"].(bool); ok {
+					st.Paused = paused
+				}
+			}
+		}
+		n := st.Count
+		nbytes := st.Bytes
+		seq := int64(st.Seq)
 		if cur, ok := summaryInt64(sum["mempool_txs"]); !ok || cur != int64(n) {
 			sum["mempool_txs"] = n
 			sum["mempool_bytes"] = nbytes
@@ -2232,7 +2287,7 @@ func overlayLiveCounts(cfg StartConfig, liveB []byte) []byte {
 			mp["size"] = n
 			mp["bytes"] = nbytes
 			mp["mempool_sequence"] = seq
-			mp["paused"] = cfg.Pool.Paused()
+			mp["paused"] = st.Paused
 			mp["dogego_live_overlay"] = true
 			mp["dogego_counts_fresh"] = true
 			rows, has := transactionRows(mp["transactions"])

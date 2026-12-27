@@ -1162,12 +1162,11 @@ func (c *BlockStoreCtx) connectBlockPayloadLocked(raw []byte, height int64, wind
 	if !c.hasAncestorBlockBodies(height) {
 		return fmt.Errorf("missing ancestor raw blocks through height %d", height-1)
 	}
-	var chainView consensus.PrevOutView = &consensus.ChainPrevOutView{Index: c.TxIndex, Raw: c.Raw}
+	var chainView consensus.PrevOutView
 	if c.Utxo != nil && c.Utxo.TipHeight() >= height-1 {
-		chainView = consensus.MultiPrevOutView{
-			consensus.UtxoPrevOutView{Source: c.Utxo},
-			&consensus.ChainPrevOutView{Index: c.TxIndex, Raw: c.Raw},
-		}
+		chainView = consensus.UtxoPrevOutView{Source: c.Utxo}
+	} else {
+		return fmt.Errorf("connect height %d: unspent coin set is not ready", height)
 	}
 	hdr, err := wire.BlockHeaderFromPayload(raw)
 	if err != nil {
@@ -1181,7 +1180,6 @@ func (c *BlockStoreCtx) connectBlockPayloadLocked(raw []byte, height int64, wind
 	if c.Utxo != nil && c.Utxo.TipHeight() >= height-1 {
 		views := []consensus.PrevOutView{
 			consensus.UtxoPrevOutView{Source: c.Utxo},
-			&consensus.ChainPrevOutView{Index: c.TxIndex, Raw: c.Raw},
 		}
 		pre := utxoPrefetchView{}
 		if len(window) > 0 {

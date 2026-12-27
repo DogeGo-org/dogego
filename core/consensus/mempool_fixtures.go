@@ -138,8 +138,8 @@ func BuildMempoolDifferentialFixture(template string) (MempoolDifferentialFixtur
 		return buildWitnessRejectFixture()
 	case "bare_multisig_output_disabled":
 		return buildBareMultisigOutputDisabledFixture()
-	case "op_return_nonzero_reject":
-		return buildOpReturnNonZeroRejectFixture()
+	case "op_return_nonzero_accept":
+		return buildOpReturnNonZeroAcceptFixture()
 	case "vout_empty":
 		tx := &wire.Tx{
 			Version: 1,
@@ -184,9 +184,11 @@ func BuildMempoolDifferentialFixture(template string) (MempoolDifferentialFixtur
 		raw, err := tx.Serialize()
 		return MempoolDifferentialFixture{Raw: raw}, err
 	case "vout_empty_scriptpubkey":
+		// The reject is scriptpubkey, matching Core IsStandardTx. CheckTransaction itself
+		// allows the empty script.
 		tx := &wire.Tx{
 			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: [32]byte{6}, PrevIdx: 0, Sequence: 0xffffffff}},
+			Vin:     []wire.TxIn{{PrevHash: [32]byte{6}, PrevIdx: 0, Sequence: 0xffffffff, Script: make([]byte, 40)}},
 			Vout:    []wire.TxOut{{Value: 1, PkScript: nil}},
 		}
 		raw, err := tx.Serialize()
@@ -218,8 +220,8 @@ func BuildMempoolDifferentialFixture(template string) (MempoolDifferentialFixtur
 		return buildOpReturnZeroAcceptFixture()
 	case "pq_commitment_op_return":
 		return buildPqCommitmentOpReturnAcceptFixture()
-	case "pq_commitment_nonzero_reject":
-		return buildPqCommitmentNonzeroRejectFixture()
+	case "pq_commitment_nonzero_accept":
+		return buildPqCommitmentNonzeroAcceptFixture()
 	case "pq_carrier_p2sh_accept":
 		return buildPqCarrierP2SHAcceptFixture()
 	case "absurd_fee":
@@ -232,8 +234,8 @@ func BuildMempoolDifferentialFixture(template string) (MempoolDifferentialFixtur
 		return buildScriptSigNotPushonlyRejectFixture()
 	case "non_final":
 		return buildNonFinalRejectFixture()
-	case "tx_size_small_reject":
-		return buildTxSizeSmallRejectFixture()
+	case "tx_size_small_accept":
+		return buildTxSizeSmallAcceptFixture()
 	case "scriptsig_size_reject":
 		return buildScriptSigSizeRejectFixture()
 	case "discourage_nop_reject":
@@ -323,25 +325,48 @@ func buildPackageAncestorLimitFixture() (MempoolDifferentialFixture, error) {
 	}, nil
 }
 
-func buildPackageDescendantLimitFixture() (MempoolDifferentialFixture, error) {
+// descendantLimitPool is a test-only parent with 25 pooled children. A 26th child
+// exceeds the descendant limit without also exceeding the ancestor limit, which a
+// single chain of 25 would do now that the new transaction counts toward that limit.
+func descendantLimitPool() (*mempool.Pool, *wire.Tx, error) {
 	pool := mempool.New(100)
-	var prevHash [32]byte
-	prevHash[0] = 0xaa
+	outs := make([]wire.TxOut, 26)
+	for i := range outs {
+		outs[i] = wire.TxOut{Value: 50_000_000, PkScript: fixtureP2PKHScript()}
+	}
+	var seed [32]byte
+	seed[0] = 0xaa
+	parent := &wire.Tx{
+		Version: 1,
+		Vin:     []wire.TxIn{{PrevHash: seed, PrevIdx: 0, Sequence: 0xffffffff}},
+		Vout:    outs,
+	}
+	if err := pool.Add(parent.SerializeForHash()); err != nil {
+		return nil, nil, err
+	}
+	parentHash := parent.TxHash()
 	for i := 0; i < 25; i++ {
-		tx := &wire.Tx{
+		child := &wire.Tx{
 			Version: 1,
-			Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
-			Vout:    []wire.TxOut{{Value: 50_000_000, PkScript: fixtureP2PKHScript()}},
+			Vin:     []wire.TxIn{{PrevHash: parentHash, PrevIdx: uint32(i), Sequence: 0xffffffff}},
+			Vout:    []wire.TxOut{{Value: 49_000_000, PkScript: fixtureP2PKHScript()}},
 		}
-		if err := pool.Add(tx.SerializeForHash()); err != nil {
-			return MempoolDifferentialFixture{}, err
+		if err := pool.Add(child.SerializeForHash()); err != nil {
+			return nil, nil, err
 		}
-		prevHash = tx.TxHash()
 	}
 	extra := &wire.Tx{
 		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: prevHash, PrevIdx: 0, Sequence: 0xffffffff}},
+		Vin:     []wire.TxIn{{PrevHash: parentHash, PrevIdx: 25, Sequence: 0xffffffff}},
 		Vout:    []wire.TxOut{{Value: fixtureChildOutValue(), PkScript: fixtureP2PKHScript()}},
+	}
+	return pool, extra, nil
+}
+
+func buildPackageDescendantLimitFixture() (MempoolDifferentialFixture, error) {
+	pool, extra, err := descendantLimitPool()
+	if err != nil {
+		return MempoolDifferentialFixture{}, err
 	}
 	raw, err := extra.Serialize()
 	if err != nil {
@@ -629,11 +654,7 @@ func buildP2SHCLTVP2PKFixture() (MempoolDifferentialFixture, error) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: standardP2PKHScript(h160[:])}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckLockTimeVerify)
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
@@ -694,11 +715,7 @@ func buildP2SHCSVP2PKFixture() (MempoolDifferentialFixture, error) {
 		}},
 		Vout: []wire.TxOut{{Value: 4_000_000_000, PkScript: standardP2PKHScript(h160[:])}},
 	}
-	_, inner, err := parseTimelockDropRedeem(redeem, opCheckSequenceVerify)
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	digest, err := wire.CalcSignatureHashLegacy(inner, wire.SigHashAll, spend, 0)
+	digest, err := wire.CalcSignatureHashLegacy(redeem, wire.SigHashAll, spend, 0)
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
@@ -730,8 +747,10 @@ func buildP2PKNonStandardInputFixture() (MempoolDifferentialFixture, error) {
 	sec[0] = 0x42
 	_, pub := secp256k1.PrivKeyFromBytes(sec)
 	pubC := pub.SerializeCompressed()
+	// Plain pay-to-pubkey is standard in Core. The trailing OP_NOP makes this a script
+	// that Core's Solver does not recognize.
 	pkScript := append([]byte{0x21}, pubC...)
-	pkScript = append(pkScript, 0xac)
+	pkScript = append(pkScript, 0xac, 0x61)
 	h160 := hash160(pubC)
 
 	funding := &wire.Tx{
@@ -887,11 +906,23 @@ func buildBareMultisigOutputDisabledFixture() (MempoolDifferentialFixture, error
 	}, nil
 }
 
-func buildOpReturnNonZeroRejectFixture() (MempoolDifferentialFixture, error) {
+func buildOpReturnNonZeroAcceptFixture() (MempoolDifferentialFixture, error) {
+	return buildOpReturnValueFixture(0xef, []byte{0x6a, 0x04, 0xde, 0xad, 0xbe, 0xef})
+}
+
+// buildOpReturnValueFixture signs a spend whose only output is an OP_RETURN with 1 koinu.
+// Core 1.14.9 IsStandardTx has no rule about the value of a data output.
+func buildOpReturnValueFixture(seed byte, dataScript []byte) (MempoolDifferentialFixture, error) {
+	sec := make([]byte, 32)
+	sec[0] = seed
+	priv, pub := secp256k1.PrivKeyFromBytes(sec)
+	pubC := pub.SerializeCompressed()
+	h160 := hash160(pubC)
+	pkScript := standardP2PKHScript(h160[:])
 	funding := &wire.Tx{
 		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: [32]byte{0xef}, PrevIdx: 0, Sequence: 0xffffffff}},
-		Vout:    []wire.TxOut{{Value: 10_000_000, PkScript: fixtureP2PKHScript()}},
+		Vin:     []wire.TxIn{{PrevHash: [32]byte{seed}, PrevIdx: 0, Sequence: 0xffffffff}},
+		Vout:    []wire.TxOut{{Value: 10_000_000, PkScript: pkScript}},
 	}
 	pool := mempool.New(10)
 	fundRaw, err := funding.Serialize()
@@ -903,15 +934,15 @@ func buildOpReturnNonZeroRejectFixture() (MempoolDifferentialFixture, error) {
 	}
 	spend := &wire.Tx{
 		Version: 1,
-		Vin: []wire.TxIn{{
-			PrevHash: funding.TxHash(),
-			PrevIdx:  0,
-			Sequence: 0xffffffff,
-			// Pad past MIN_STANDARD_TX_NONWITNESS_SIZE so policy hits non-zero-op-return.
-			Script: bytes.Repeat([]byte{0x00}, 64),
-		}},
-		Vout: []wire.TxOut{{Value: 1, PkScript: []byte{0x6a, 0x04, 0xde, 0xad, 0xbe, 0xef}}},
+		Vin:     []wire.TxIn{{PrevHash: funding.TxHash(), PrevIdx: 0, Sequence: 0xffffffff}},
+		Vout:    []wire.TxOut{{Value: 1, PkScript: dataScript}},
 	}
+	digest, err := wire.CalcSignatureHashLegacy(pkScript, wire.SigHashAll, spend, 0)
+	if err != nil {
+		return MempoolDifferentialFixture{}, err
+	}
+	sig := ecdsa.Sign(priv, digest[:])
+	spend.Vin[0].Script = buildP2PKHScriptSig(append(sig.Serialize(), byte(wire.SigHashAll)), pubC)
 	raw, err := spend.Serialize()
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
@@ -925,41 +956,10 @@ func buildOpReturnNonZeroRejectFixture() (MempoolDifferentialFixture, error) {
 	}, nil
 }
 
+// buildUnspendableOutputRejectFixture uses OP_RETURN followed by a non-push opcode. Core only
+// treats OP_RETURN plus data pushes as a standard data output.
 func buildUnspendableOutputRejectFixture() (MempoolDifferentialFixture, error) {
-	funding := &wire.Tx{
-		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: [32]byte{0xf0}, PrevIdx: 0, Sequence: 0xffffffff}},
-		Vout:    []wire.TxOut{{Value: 10_000_000, PkScript: fixtureP2PKHScript()}},
-	}
-	pool := mempool.New(10)
-	fundRaw, err := funding.Serialize()
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	if err := pool.Add(fundRaw); err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	spend := &wire.Tx{
-		Version: 1,
-		Vin: []wire.TxIn{{
-			PrevHash: funding.TxHash(),
-			PrevIdx:  0,
-			Sequence: 0xffffffff,
-			Script:   bytes.Repeat([]byte{0x00}, 64),
-		}},
-		Vout: []wire.TxOut{{Value: 1, PkScript: []byte{0x6a, 0x04, 0xca, 0xfe, 0xba, 0xbe}}},
-	}
-	raw, err := spend.Serialize()
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	return MempoolDifferentialFixture{
-		Raw: raw,
-		Prep: func(p *mempool.Pool) error {
-			return copyPoolEntries(pool, p)
-		},
-		View: &MempoolPrevOutView{Pool: pool},
-	}, nil
+	return buildOpReturnValueFixture(0xf0, []byte{0x6a, 0x04, 0xca, 0xfe, 0xba, 0xbe, 0xac})
 }
 
 func buildOpReturnZeroAcceptFixture() (MempoolDifferentialFixture, error) {
@@ -1170,13 +1170,30 @@ func buildNonFinalRejectFixture() (MempoolDifferentialFixture, error) {
 	}, nil
 }
 
-func buildTxSizeSmallRejectFixture() (MempoolDifferentialFixture, error) {
+// buildTxSizeSmallAcceptFixture spends a P2SH OP_1 coin into a data output. At 64 bytes it is
+// below the 82-byte minimum that later Bitcoin Core versions added and Dogecoin Core 1.14.9
+// does not have.
+func buildTxSizeSmallAcceptFixture() (MempoolDifferentialFixture, error) {
+	redeem := []byte{0x51}
+	funding := &wire.Tx{
+		Version: 1,
+		Vin:     []wire.TxIn{{PrevHash: [32]byte{0xf7}, PrevIdx: 0, Sequence: 0xffffffff}},
+		Vout:    []wire.TxOut{{Value: 10_000_000, PkScript: fixtureP2SHScript(redeem)}},
+	}
+	pool := mempool.New(10)
+	fundRaw, err := funding.Serialize()
+	if err != nil {
+		return MempoolDifferentialFixture{}, err
+	}
+	if err := pool.Add(fundRaw); err != nil {
+		return MempoolDifferentialFixture{}, err
+	}
 	tx := &wire.Tx{
 		Version: 1,
 		Vin: []wire.TxIn{{
-			PrevHash: [32]byte{0xf7},
+			PrevHash: funding.TxHash(),
 			PrevIdx:  0,
-			Script:   []byte{},
+			Script:   []byte{0x01, 0x51},
 			Sequence: 0xffffffff,
 		}},
 		Vout: []wire.TxOut{{
@@ -1188,10 +1205,16 @@ func buildTxSizeSmallRejectFixture() (MempoolDifferentialFixture, error) {
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
-	if len(raw) >= MinStandardTxNonWitnessSize {
+	if len(raw) >= 82 {
 		return MempoolDifferentialFixture{}, fmt.Errorf("tx_size_small fixture too large: %d bytes", len(raw))
 	}
-	return MempoolDifferentialFixture{Raw: raw}, nil
+	return MempoolDifferentialFixture{
+		Raw: raw,
+		Prep: func(p *mempool.Pool) error {
+			return copyPoolEntries(pool, p)
+		},
+		View: &MempoolPrevOutView{Pool: pool},
+	}, nil
 }
 
 func buildScriptSigSizeRejectFixture() (MempoolDifferentialFixture, error) {
@@ -1336,9 +1359,6 @@ func buildNonStandardOutputRejectFixture() (MempoolDifferentialFixture, error) {
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
-	if len(raw) < MinStandardTxNonWitnessSize {
-		return MempoolDifferentialFixture{}, fmt.Errorf("non_standard_output fixture too small: %d bytes", len(raw))
-	}
 	return MempoolDifferentialFixture{Raw: raw}, nil
 }
 
@@ -1352,9 +1372,6 @@ func buildDatacarrierDisabledRejectFixture() (MempoolDifferentialFixture, error)
 	raw, err := tx.Serialize()
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
-	}
-	if len(raw) < MinStandardTxNonWitnessSize {
-		return MempoolDifferentialFixture{}, fmt.Errorf("datacarrier_disabled fixture too small: %d bytes", len(raw))
 	}
 	pol := DefaultStandardPolicy()
 	pol.AcceptDataCarrier = false
@@ -1648,7 +1665,7 @@ func buildMinRelayFeeFixture() (MempoolDifferentialFixture, error) {
 	if err := pool.Add(parent.SerializeForHash()); err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
-	// Pad scriptsig so the tx meets MIN_STANDARD_TX_NONWITNESS_SIZE but still pays below min relay fee.
+	// Pad scriptsig so the tx is large enough to pay below min relay fee.
 	pad := make([]byte, 24)
 	child := &wire.Tx{
 		Version: 1,
@@ -1807,44 +1824,12 @@ func buildPqCommitmentOpReturnAcceptFixture() (MempoolDifferentialFixture, error
 	}, nil
 }
 
-func buildPqCommitmentNonzeroRejectFixture() (MempoolDifferentialFixture, error) {
+func buildPqCommitmentNonzeroAcceptFixture() (MempoolDifferentialFixture, error) {
 	pqScript, err := BuildPQCommitmentScript(PQTagFalcon, make([]byte, 32))
 	if err != nil {
 		return MempoolDifferentialFixture{}, err
 	}
-	funding := &wire.Tx{
-		Version: 1,
-		Vin:     []wire.TxIn{{PrevHash: [32]byte{0xf3}, PrevIdx: 0, Sequence: 0xffffffff}},
-		Vout:    []wire.TxOut{{Value: 10_000_000, PkScript: fixtureP2PKHScript()}},
-	}
-	pool := mempool.New(10)
-	fundRaw, err := funding.Serialize()
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	if err := pool.Add(fundRaw); err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	spend := &wire.Tx{
-		Version: 1,
-		Vin: []wire.TxIn{{
-			PrevHash: funding.TxHash(),
-			PrevIdx:  0,
-			Sequence: 0xffffffff,
-		}},
-		Vout: []wire.TxOut{{Value: 1, PkScript: pqScript}},
-	}
-	raw, err := spend.Serialize()
-	if err != nil {
-		return MempoolDifferentialFixture{}, err
-	}
-	return MempoolDifferentialFixture{
-		Raw: raw,
-		Prep: func(p *mempool.Pool) error {
-			return copyPoolEntries(pool, p)
-		},
-		View: &MempoolPrevOutView{Pool: pool},
-	}, nil
+	return buildOpReturnValueFixture(0xf3, pqScript)
 }
 
 func buildPqCarrierP2SHAcceptFixture() (MempoolDifferentialFixture, error) {

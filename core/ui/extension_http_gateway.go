@@ -30,7 +30,7 @@ import (
 //
 //	{ "status": 200, "json": {…}, "public": true }
 //
-// GET/HEAD/OPTIONS are public (CORS *). POST/PUT/PATCH/DELETE require dashboard unlock
+// GET/HEAD/OPTIONS stay same-origin. POST/PUT/PATCH/DELETE require dashboard unlock
 // and a same-origin request (requestGuardMiddleware).
 func registerExtensionHTTPGateway(mux *http.ServeMux, invoke func(method string, params []json.RawMessage) map[string]interface{}, webGate *websecurity.Gate) {
 	if mux == nil || invoke == nil {
@@ -55,8 +55,7 @@ func registerExtensionHTTPGateway(mux *http.ServeMux, invoke func(method string,
 		}
 
 		if r.Method == http.MethodOptions {
-			// Only public reads are cross-origin; writes stay same-origin (dashboard unlock).
-			w.Header().Set("Access-Control-Allow-Origin", "*")
+			// Cross-origin reads are not advertised. The dashboard is same-origin.
 			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 			w.WriteHeader(http.StatusNoContent)
@@ -66,6 +65,10 @@ func registerExtensionHTTPGateway(mux *http.ServeMux, invoke func(method string,
 		writeMethod := r.Method != http.MethodGet && r.Method != http.MethodHead
 		// The point-of-sale customer page is public. A terminal is not the unlocked dashboard.
 		publicShop := id == "dogego.pos" && (path == "shop" || strings.HasPrefix(path, "shop/"))
+		if !publicShop && !isLoopback(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		if writeMethod && !publicShop {
 			if webGate != nil && !webGate.RequireUnlocked(w, r) {
 				return
@@ -127,9 +130,7 @@ func writeExtensionHTTPResult(w http.ResponseWriter, payload interface{}, cors b
 			w.Header().Set("Content-Type", ct)
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-store")
-			if cors {
-				w.Header().Set("Access-Control-Allow-Origin", "*")
-			}
+			_ = cors
 			if strings.HasPrefix(ct, "text/html") {
 				w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'")
 				w.Header().Set("Referrer-Policy", "no-referrer")
@@ -144,9 +145,7 @@ func writeExtensionHTTPResult(w http.ResponseWriter, payload interface{}, cors b
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if cors {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-	}
+	_ = cors
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
 }

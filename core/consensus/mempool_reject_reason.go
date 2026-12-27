@@ -47,6 +47,10 @@ func MempoolRejectReason(err error) string {
 		return "too many potential replacements"
 	case errors.Is(err, ErrRBFNewUnconfirmedInput):
 		return "replacement-adds-unconfirmed"
+	case errors.Is(err, ErrTxInMempool):
+		return "txn-already-in-mempool"
+	case errors.Is(err, ErrSpendsConflictingTx):
+		return "bad-txns-spends-conflicting-tx"
 	case errors.Is(err, ErrSpendInMempool):
 		return "txn-mempool-conflict"
 	case errors.Is(err, ErrSpendOnChain):
