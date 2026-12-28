@@ -32,7 +32,7 @@ New wizard installs default to **HTTPS** (`webui_tls_local` + `local_tls_trust_c
 
 Use **`-notls`** on hosts that cannot terminate TLS (e.g. **DogeBox** pup entrypoint already passes it). The flag also overrides TLS flags already saved in `dogecoinconf.json` for that process. Persisted `"no_tls": true` from a `-notls` wizard save keeps HTTP on later starts.
 
-**DogeBox proxy:** set a dashboard PIN, then **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`**, so the reverse proxy’s private `RemoteAddr` passes the same loopback gates as `127.0.0.1` only after that PIN session (wallet backup, send, Settings writes, Console, …). Default remains off. See [SECURITY.md](SECURITY.md).
+**DogeBox proxy:** set a dashboard PIN, then **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`**, so the reverse proxy’s private `RemoteAddr` passes the same loopback gates as `127.0.0.1` only after that PIN session (wallet backup, send, Settings writes, Console, …). The dashboard can still ask for that PIN from the pup address. Default remains off. See [SECURITY.md](SECURITY.md).
 
 See [SECURITY.md](SECURITY.md#local-https-optional) and [OPERATOR.md](OPERATOR.md#tls).
 
