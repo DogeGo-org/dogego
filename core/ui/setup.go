@@ -158,7 +158,9 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 	}
 	baseURL := publicDashboardURL(scheme, listenAddr, ln)
 	if trustPrivateDashboardClients() {
-		fmt.Fprintln(os.Stderr, "DogeGo setup: DOGEGO_TRUST_PRIVATE_CLIENTS is set. Private clients still need a dashboard PIN session after setup.")
+		setupWizardPrivateTrust.Store(true)
+		defer setupWizardPrivateTrust.Store(false)
+		fmt.Fprintln(os.Stderr, "DogeGo setup: DOGEGO_TRUST_PRIVATE_CLIENTS is set. Private clients can finish setup now, then need a dashboard PIN session after the node starts.")
 	}
 
 	okCh := make(chan config.File, 1)

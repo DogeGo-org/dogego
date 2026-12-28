@@ -15,6 +15,7 @@ import (
 
 type securityRouteOpts struct {
 	AllowRemoteUnlock bool
+	AllowPrivatePIN   bool
 	RemoteAuthActive  bool
 	SecureCookies     bool
 }
@@ -27,15 +28,34 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		}
 		return true
 	}
+	// Status / unlock / lock must be reachable before a PIN session exists.
+	// Private DogeBox clients are not isLoopback until that session, so they
+	// need an explicit allow when DOGEGO_TRUST_PRIVATE_CLIENTS=1.
+	allowPINClient := func(r *http.Request) bool {
+		if isLoopback(r) || opts.AllowRemoteUnlock {
+			return true
+		}
+		return opts.AllowPrivatePIN && privateDashboardAddr(r)
+	}
 	checkSessionRoute := func(w http.ResponseWriter, r *http.Request) bool {
-		if !isLoopback(r) && !opts.AllowRemoteUnlock {
+		if !allowPINClient(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return false
 		}
 		return true
 	}
+	checkSetupRoute := func(w http.ResponseWriter, r *http.Request) bool {
+		if isLoopback(r) || (opts.AllowPrivatePIN && privateDashboardAddr(r)) {
+			return true
+		}
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
 	mux.HandleFunc("/api/security/status", func(w http.ResponseWriter, r *http.Request) {
-		if !checkSessionRoute(w, r) || r.Method != http.MethodGet {
+		if !checkSessionRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -54,7 +74,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		return
 	}
 	mux.HandleFunc("/api/security/setup", func(w http.ResponseWriter, r *http.Request) {
-		if !checkLoopback(w, r) || r.Method != http.MethodPost {
+		if !checkSetupRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -80,7 +103,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "unlocked": true})
 	})
 	mux.HandleFunc("/api/security/unlock", func(w http.ResponseWriter, r *http.Request) {
-		if !checkSessionRoute(w, r) || r.Method != http.MethodPost {
+		if !checkSessionRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -101,7 +127,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "unlocked": true})
 	})
 	mux.HandleFunc("/api/security/lock", func(w http.ResponseWriter, r *http.Request) {
-		if !checkSessionRoute(w, r) || r.Method != http.MethodPost {
+		if !checkSessionRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -111,7 +140,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
 	})
 	mux.HandleFunc("/api/security/disable", func(w http.ResponseWriter, r *http.Request) {
-		if !checkLoopback(w, r) || r.Method != http.MethodPost {
+		if !checkLoopback(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -133,7 +165,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 	// WebAuthn registration unlock path: same PIN session; biometric uses platform authenticator
 	// to confirm presence then unlock via PIN the user set (no PIN stored in browser).
 	mux.HandleFunc("/api/security/webauthn/register/begin", func(w http.ResponseWriter, r *http.Request) {
-		if !checkLoopback(w, r) || r.Method != http.MethodPost {
+		if !checkLoopback(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -149,7 +184,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"session_id": sessionID, "publicKey": pk})
 	})
 	mux.HandleFunc("/api/security/webauthn/register/finish", func(w http.ResponseWriter, r *http.Request) {
-		if !checkLoopback(w, r) || r.Method != http.MethodPost {
+		if !checkLoopback(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -172,7 +210,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "webauthn_enabled": true})
 	})
 	mux.HandleFunc("/api/security/webauthn/login/begin", func(w http.ResponseWriter, r *http.Request) {
-		if !checkSessionRoute(w, r) || r.Method != http.MethodPost {
+		if !checkSessionRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -185,7 +226,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"session_id": sessionID, "publicKey": pk})
 	})
 	mux.HandleFunc("/api/security/webauthn/login/finish", func(w http.ResponseWriter, r *http.Request) {
-		if !checkSessionRoute(w, r) || r.Method != http.MethodPost {
+		if !checkSessionRoute(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -207,7 +251,10 @@ func registerSecurityRoutes(mux *http.ServeMux, gate *websecurity.Gate, opts sec
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "unlocked": true})
 	})
 	mux.HandleFunc("/api/security/webauthn/clear", func(w http.ResponseWriter, r *http.Request) {
-		if !checkLoopback(w, r) || r.Method != http.MethodPost {
+		if !checkLoopback(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}

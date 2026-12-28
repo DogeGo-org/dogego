@@ -22008,7 +22008,15 @@
   }
   if (window.DogeGoSecurity) {
     window.DogeGoSecurity.init().then(() => {
-      window.DogeGoSecurity.onUnlock(() => refresh());
+      window.DogeGoSecurity.onUnlock(() => {
+        refresh();
+        if (isPanelActive("settings")) {
+          loadConfigForm();
+          loadServicesPanel();
+          refreshDGRLive();
+          loadLanPeerHint();
+        }
+      });
     });
   }
   function resetSidebarNav() {

@@ -56,6 +56,25 @@ func TestIsLoopbackTrustsPrivateWhenEnabled(t *testing.T) {
 	}
 }
 
+func TestIsLoopbackTrustsPrivateDuringSetupWizard(t *testing.T) {
+	t.Setenv("DOGEGO_TRUST_PRIVATE_CLIENTS", "1")
+	setupWizardPrivateTrust.Store(true)
+	t.Cleanup(func() { setupWizardPrivateTrust.Store(false) })
+
+	req, err := http.NewRequest(http.MethodGet, "/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.RemoteAddr = "192.168.1.50:9"
+	if !isLoopback(req) {
+		t.Fatal("setup wizard must treat private DogeBox clients as local")
+	}
+	req.RemoteAddr = "203.0.113.1:1234"
+	if isLoopback(req) {
+		t.Fatal("setup wizard must not trust a public client")
+	}
+}
+
 func TestTrustPrivateDashboardClientsEnv(t *testing.T) {
 	t.Setenv("DOGEGO_TRUST_PRIVATE_CLIENTS", "")
 	if trustPrivateDashboardClients() {

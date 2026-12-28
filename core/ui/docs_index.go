@@ -106,7 +106,7 @@ func DefaultDocsManifest() DocsManifest {
 		{Term: "dogego_verifypqcarrier", Explain: "External-wallet style verify of TX_C+TX_R. Prevout scriptCode auto-resolved from UTXO/txindex when pk_script_hex is omitted. Returns sighash32, pk_hex, sig_hex."},
 		{Term: "Raccoon-G / raccoon_g", Explain: "In-tree port by Ed Tubbs (github.com/edtubbs / x.com/EdTubbs); not full libdogecoin. GitHub Releases compile it with CGO on native OS runners (not cross-compile) because GMP/MPFR must match the target. See docs/RACCOON_G_BUILD.md and docs/CREDITS.md."},
 		{Term: "-notls / DOGEGO_NO_TLS", Explain: "Plain HTTP: skips local HTTPS, cert generation, and OS CA install. Use on DogeBox or first installs without TLS. Documented in WEB_UI.md and SECURITY.md."},
-		{Term: "DOGEGO_TRUST_PRIVATE_CLIENTS", Explain: "When 1, RFC1918/link-local RemoteAddr is treated as local for loopback-gated dashboard APIs only after a dashboard PIN session (DogeBox reverse proxy). Default off. Set a PIN before enabling it. Do not enable if untrusted LAN can reach the webui port. See SECURITY.md."},
+		{Term: "DOGEGO_TRUST_PRIVATE_CLIENTS", Explain: "When 1, RFC1918/link-local RemoteAddr is treated as local for loopback-gated dashboard APIs only after a dashboard PIN session (DogeBox reverse proxy). Private clients can still read PIN status and unlock. Default off. Set a PIN before enabling it. Do not enable if untrusted LAN can reach the webui port. See SECURITY.md."},
 	})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "WALLET.md", Path: "docs/WALLET.md"})
 	wallet.Links = append(wallet.Links, DocsLink{Label: "PQ_CARRIER.md (BIP verify)", Path: "docs/PQ_CARRIER.md"})

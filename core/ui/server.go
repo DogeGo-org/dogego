@@ -183,16 +183,33 @@ func walletAddr(w *wallet.Disk) string {
 
 var dashboardTrustGate atomic.Pointer[websecurity.Gate]
 
+// setupWizardPrivateTrust is set only while the first-run wizard is serving.
+// There is no PIN session yet, so DogeBox private clients must still reach
+// wallet-backup and other loopback-gated setup APIs.
+var setupWizardPrivateTrust atomic.Bool
+
 func setDashboardTrustGate(g *websecurity.Gate) {
 	dashboardTrustGate.Store(g)
 }
 
-func isLoopback(r *http.Request) bool {
+func requestClientIP(r *http.Request) net.IP {
+	if r == nil {
+		return nil
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return false
+		return nil
 	}
-	ip := net.ParseIP(host)
+	return net.ParseIP(host)
+}
+
+func privateDashboardAddr(r *http.Request) bool {
+	ip := requestClientIP(r)
+	return ip != nil && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
+}
+
+func isLoopback(r *http.Request) bool {
+	ip := requestClientIP(r)
 	if ip == nil {
 		return false
 	}
@@ -207,8 +224,12 @@ func isLoopback(r *http.Request) bool {
 	// Safe only when the web UI is not reachable by untrusted LAN/WAN hosts
 	// (bind to the pup IP; front with Dogebox auth; do not publish :2013 to the world).
 	if trustPrivateDashboardClients() && (ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
-		// Private clients are local only after a dashboard PIN session.
-		// Without that, DOGEGO_TRUST_PRIVATE_CLIENTS would give the LAN wallet control.
+		// First-run wizard has no PIN session yet. After the node starts, private
+		// clients are local only after a dashboard PIN session. Without that,
+		// DOGEGO_TRUST_PRIVATE_CLIENTS would give the LAN wallet control.
+		if setupWizardPrivateTrust.Load() {
+			return true
+		}
 		g := dashboardTrustGate.Load()
 		return g != nil && g.Enabled() && g.SessionOK(r)
 	}
@@ -252,7 +273,7 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 		cfg.ActivityLog.Add("ui", "Web dashboard listening at "+baseURL)
 	}
 	if trustPrivateDashboardClients() {
-		msg := "DOGEGO_TRUST_PRIVATE_CLIENTS: private/link-local clients are treated as local for dashboard APIs (DogeBox); keep webui bound to the pup IP and behind the host gateway"
+		msg := "DOGEGO_TRUST_PRIVATE_CLIENTS: private/link-local clients are treated as local for dashboard APIs after a PIN session (DogeBox); keep webui bound to the pup IP and behind the host gateway"
 		fmt.Fprintln(os.Stderr, "DogeGo:", msg)
 		if cfg.ActivityLog != nil {
 			cfg.ActivityLog.Add("ui", msg)
@@ -271,6 +292,7 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 	remoteAuthActive := remoteDashboardAuthRequired(cfg.EffectiveFile, cfg.ListenAddr)
 	registerSecurityRoutes(mux, webGate, securityRouteOpts{
 		AllowRemoteUnlock: remoteAuthActive,
+		AllowPrivatePIN:   trustPrivateDashboardClients(),
 		RemoteAuthActive:  remoteAuthActive,
 		SecureCookies:     cfg.TLS.Enabled(),
 	})
