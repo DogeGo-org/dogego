@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"strings"
+
 	"dogego/consensus"
 	"dogego/pow"
 )
@@ -24,9 +26,9 @@ type DeviceInfo struct {
 }
 
 var (
-	gpuOnce  sync.Once
-	gpuReady bool
-	gpuInfo  DeviceInfo
+	gpuOnce    sync.Once
+	gpuReady   bool
+	gpuInfo    DeviceInfo
 	gpuBackend hasher
 )
 
@@ -67,11 +69,19 @@ func GPUAvailable() bool {
 // Search finds a nonce for a 76-byte header prefix (nonce written in bytes 76..79 of the full header).
 // When preferGPU and a GPU backend is ready, uses GPU; otherwise multi-core CPU.
 func Search(ctx context.Context, header76 []byte, bits uint32, preferGPU bool, maxTries uint64) (nonce uint32, ok bool, info DeviceInfo) {
+	return SearchWithLimit(ctx, header76, bits, preferGPU, maxTries, consensus.PowLimitHex)
+}
+
+// SearchWithLimit is Search with an explicit proof-of-work ceiling (regtest uses a higher limit).
+func SearchWithLimit(ctx context.Context, header76 []byte, bits uint32, preferGPU bool, maxTries uint64, powLimitHex string) (nonce uint32, ok bool, info DeviceInfo) {
 	if len(header76) != 76 {
 		return 0, false, DeviceInfo{Backend: "cpu", Name: "invalid header"}
 	}
 	if maxTries == 0 {
 		maxTries = 1 << 32
+	}
+	if strings.TrimSpace(powLimitHex) == "" {
+		powLimitHex = consensus.PowLimitHex
 	}
 	if preferGPU {
 		InitGPU()
@@ -87,11 +97,11 @@ func Search(ctx context.Context, header76 []byte, bits uint32, preferGPU bool, m
 			return 0, false, info
 		}
 	}
-	n, found := searchCPU(ctx, header76, bits, maxTries)
+	n, found := searchCPU(ctx, header76, bits, maxTries, powLimitHex)
 	return n, found, DeviceInfo{Backend: "cpu", Name: "CPU"}
 }
 
-func searchCPU(ctx context.Context, header76 []byte, bits uint32, maxTries uint64) (uint32, bool) {
+func searchCPU(ctx context.Context, header76 []byte, bits uint32, maxTries uint64, powLimitHex string) (uint32, bool) {
 	workers := runtime.NumCPU()
 	if workers < 1 {
 		workers = 1
@@ -129,7 +139,7 @@ func searchCPU(ctx context.Context, header76 []byte, bits uint32, maxTries uint6
 					NoteHashes(pending)
 					pending = 0
 				}
-				if pow.CheckProofOfWorkLE(ph[:], bits, consensus.PowLimitHex) == nil {
+				if pow.CheckProofOfWorkLE(ph[:], bits, powLimitHex) == nil {
 					if foundOK.CompareAndSwap(false, true) {
 						foundNonce = nonce
 					}

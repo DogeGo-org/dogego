@@ -26,7 +26,7 @@
 let
   src = pkgs.fetchgit {
     url = "https://github.com/dogego-org/dogego.git";
-    # v0.1.4 source lives in core/. After that commit is on dogego-org/dogego,
+    # v0.1.5 source lives in core/. After that commit is on dogego-org/dogego,
     # set rev to it and replace hash (and goModules outputHash below) from the
     # Nix "got: sha256-..." mismatch. The rev below is the previous pin and
     # will not match this pup until that refresh.
@@ -73,7 +73,7 @@ let
 
   dogego_bin = pkgs.stdenv.mkDerivation {
     pname = "dogego";
-    version = "0.1.4";
+    version = "0.1.5";
     inherit src;
 
     nativeBuildInputs = [ pkgs.go_1_24 ];
@@ -192,7 +192,7 @@ PY
 
   monitor = pkgs.stdenv.mkDerivation {
     pname = "dogego-monitor";
-    version = "0.1.4";
+    version = "0.1.5";
     src = ./monitor;
     nativeBuildInputs = [ pkgs.go_1_24 ];
     dontConfigure = true;

@@ -39,6 +39,27 @@ func TestEffectiveP2PPort(t *testing.T) {
 	}
 }
 
+func TestValidateRegtestStaysLocalOnly(t *testing.T) {
+	f := File{Network: "regtest", DataDir: t.TempDir(), RPCAddr: "127.0.0.1:18332", Peer: "127.0.0.1:18444"}
+	if err := ValidateAndNormalize(&f); err != nil {
+		t.Fatal(err)
+	}
+	if f.Upnp != "disable" {
+		t.Fatalf("upnp %q", f.Upnp)
+	}
+	if f.DogeGoRelayCGNAT.Enabled {
+		t.Fatal("regtest must keep DGR off")
+	}
+	f = File{Network: "regtest", DataDir: t.TempDir(), Peer: "8.8.8.8:18444"}
+	if err := ValidateAndNormalize(&f); err == nil {
+		t.Fatal("expected public peer rejection")
+	}
+	f = File{Network: "regtest", DataDir: t.TempDir(), RPCAddr: "0.0.0.0:18332"}
+	if err := ValidateAndNormalize(&f); err == nil {
+		t.Fatal("expected public RPC rejection")
+	}
+}
+
 func TestValidatePortAndDGRListenAlign(t *testing.T) {
 	f := File{Network: "mainnet", DataDir: t.TempDir(), Port: 99999}
 	if err := ValidateAndNormalize(&f); err == nil {

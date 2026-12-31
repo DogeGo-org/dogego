@@ -157,6 +157,12 @@
             <span class="wizard-profile-sub">Headers only · low disk · CGNAT-friendly</span>
             <span class="wizard-profile-tags"><span>testnet</span><span>spv</span><span>cgnat</span></span>
           </button>
+          <button type="button" class="wizard-profile-card" data-profile="regtest-dev" role="option">
+            <span class="wizard-profile-icon material-icons-round" aria-hidden="true">science</span>
+            <span class="wizard-profile-title">Local regtest</span>
+            <span class="wizard-profile-sub">Private chain on this PC for development. Instant blocks. Coins have no value. Does not join Dogecoin mainnet or testnet.</span>
+            <span class="wizard-profile-tags"><span>regtest</span><span>full</span><span>local</span></span>
+          </button>
         </div>
         <label class="setup-advanced-toggle" style="margin-top:16px">
           <span data-i18n="wizard.showAdvanced">Show advanced options on later steps</span>
@@ -203,7 +209,17 @@
                 <strong>Testnet</strong>
                 <span>Safe sandbox - recommended first</span>
               </button>
+              <button type="button" class="setup-option-card" data-target="network" data-value="regtest" data-i18n-card="choices.networkWizard.regtest" role="option">
+                <strong>Regtest</strong>
+                <span>Local development chain. Instant blocks. No public peers.</span>
+              </button>
             </div>
+            <aside class="edu-callout setup-tip" id="setup-regtest-note" hidden>
+              <p><strong>Regtest is for developers.</strong> This node stays on this computer, mines blocks on demand, and never connects to Dogecoin mainnet or reboot testnet. Use Console <code>generate</code> or <code>generatetoaddress</code> to make blocks. After height 20, Core rules require AuxPoW (<code>createauxblock</code>). Do not send real DOGE here.</p>
+            </aside>
+            <aside class="edu-callout setup-tip" id="setup-testnet-dev-note" hidden>
+              <p><strong>Testnet is the public practice chain.</strong> Coins have no value. Use it to try wallets, mining, and peers. For a private chain that only this PC uses, pick <strong>Regtest</strong>.</p>
+            </aside>
           </div>
           <div class="form-field" id="setup-node-mode-field" data-i18n-field="nodeMode">
             <label>Node mode
@@ -799,6 +815,7 @@
           el.setAttribute("aria-selected", on ? "true" : "false");
         });
         if (targetId === "node_mode") updateSyncStepUI();
+        if (targetId === "network") updateDevNetworkNotes();
         // Hidden inputs do not fire change on programmatic writes.
         if (changed) input.dispatchEvent(new Event("change", { bubbles: true }));
       }
@@ -1128,7 +1145,7 @@
           const cur = ($("network") && $("network").value) || "";
           lines.push("<strong>Existing DogeGo data found.</strong> Setup keeps these files and the node continues from where it stopped. Nothing is deleted or downloaded again.");
           withData.forEach((n) => {
-            const label = n.network === "mainnet" ? "Mainnet" : "Testnet";
+            const label = networkTitle(n.network);
             const used = isDualInstanceMode() || n.network === cur;
             lines.push(label + ": " + escapeHtml(describeNetworkData(n)) + (used ? "" : " (select " + label + " to reuse it)"));
           });
@@ -1199,11 +1216,49 @@
         }
       }
 
+      let compiledNetworks = [];
+
+      function networkTitle(id) {
+        const v = String(id || "").toLowerCase();
+        if (v === "mainnet" || v === "main") return "Mainnet";
+        if (v === "testnet" || v === "reboottestnet" || v === "test") return "Testnet";
+        if (v === "regtest") return "Regtest";
+        const hit = compiledNetworks.find((n) => n && n.id === v);
+        return (hit && (hit.title || hit.id)) || v || "Network";
+      }
+
       function networkDisplayLabel() {
         const v = $("network").value;
         if (v === "mainnet") return "mainnet";
         if (v === "testnet") return "testnet";
         return v;
+      }
+
+      function networkReviewLabel() {
+        if (isDualInstanceMode()) return "Mainnet + testnet (two nodes)";
+        const v = networkDisplayLabel();
+        if (v === "mainnet") return "Mainnet (real DOGE)";
+        if (v === "testnet") return "Testnet (practice coins)";
+        if (v === "regtest") return "Regtest (local development, coins have no value)";
+        return networkTitle(v);
+      }
+
+      function networkRPCDefault(net) {
+        const v = String(net || "").toLowerCase();
+        const hit = compiledNetworks.find((n) => n && (n.id === v || n.rpc_chain === v));
+        if (hit && hit.rpc_port) return "127.0.0.1:" + hit.rpc_port;
+        if (v === "testnet" || v === "reboottestnet") return "127.0.0.1:44555";
+        if (v === "regtest") return "127.0.0.1:18332";
+        return "127.0.0.1:22555";
+      }
+
+      function isStockWizardRPC(addr) {
+        const a = String(addr || "").trim().toLowerCase();
+        if (!a || a === "127.0.0.1:22555" || a === "127.0.0.1:44555" || a === "127.0.0.1:18332" ||
+            a === "127.0.0.1:22557" || a === "127.0.0.1:44556" || a === "127.0.0.1:18556") {
+          return true;
+        }
+        return compiledNetworks.some((n) => n && a === ("127.0.0.1:" + n.rpc_port));
       }
 
       function applyRecommendedStorage() {
@@ -1216,6 +1271,38 @@
         if ($("p2p_connectivity")) $("p2p_connectivity").value = "both";
         if ($("firewall")) $("firewall").value = "auto";
         if ($("upnp")) $("upnp").value = "auto";
+      }
+
+      function updateDevNetworkNotes() {
+        const net = (($("network") && $("network").value) || "").toLowerCase();
+        const reg = $("setup-regtest-note");
+        const tst = $("setup-testnet-dev-note");
+        if (reg) reg.hidden = net !== "regtest";
+        if (tst) tst.hidden = net !== "testnet";
+        if (net === "regtest") {
+          if ($("upnp")) $("upnp").value = "disable";
+          if ($("peer")) $("peer").value = "";
+        }
+      }
+
+      function addCompiledNetworkCards(networks) {
+        const cards = $("network-cards");
+        if (!cards || !Array.isArray(networks)) return;
+        networks.forEach((n) => {
+          if (!n || !n.id || n.builtin) return;
+          if (cards.querySelector('[data-value="' + n.id + '"]')) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "setup-option-card";
+          btn.setAttribute("data-target", "network");
+          btn.setAttribute("data-value", n.id);
+          btn.setAttribute("role", "option");
+          btn.innerHTML = "<strong></strong><span></span>";
+          btn.querySelector("strong").textContent = n.title || n.id;
+          btn.querySelector("span").textContent = n.summary || "Compiled custom chain";
+          btn.addEventListener("click", () => selectOptionCard("network", n.id));
+          cards.appendChild(btn);
+        });
       }
 
       function applySetupBranding() {
@@ -1374,10 +1461,25 @@
           $("maxinbound").value = "0";
           if ($("firewall")) $("firewall").value = "auto";
           if ($("upnp")) $("upnp").value = "disable";
+        } else if (profile === "regtest-dev") {
+          selectOptionCard("network", "regtest");
+          selectOptionCard("node_mode", "full");
+          selectOptionCard("p2p_connectivity", "classic");
+          $("peer").value = "";
+          $("ibd_optimize").checked = false;
+          $("analytics_sidecar").checked = false;
+          $("no_tx_index").checked = false;
+          $("mine").checked = false;
+          applyRecommendedStorage();
+          if ($("upnp")) $("upnp").value = "disable";
+          if ($("firewall")) $("firewall").value = "never";
+          $("maxoutbound").value = "2";
+          $("maxinbound").value = "4";
         }
         updateSyncStepUI();
         applySetupBranding();
         updateDualInstanceUI();
+        updateDevNetworkNotes();
         if (step === TOTAL - 1) renderReview();
         resetWalletBackupState();
       }
@@ -1672,7 +1774,7 @@
           {
             icon: "dns", title: "Node",
             rows: [
-              ["Network", dual ? "Mainnet + testnet (two nodes)" : (networkDisplayLabel() === "mainnet" ? "Mainnet (real DOGE)" : "Testnet (practice coins)")],
+              ["Network", networkReviewLabel()],
               ["Type", dual ? "Full node (both)" : (spv ? "Light (SPV, headers only)" : "Full node")],
               ["Data folder", val("datadir") || "..."],
             ],
@@ -1901,13 +2003,17 @@
         updateWalletEncryptUI();
         updateTlsHintUI();
         if (d.peer) $("peer").value = d.peer;
+        compiledNetworks = Array.isArray(d.networks) ? d.networks : [];
+        addCompiledNetworkCards(compiledNetworks);
         if (d.network) {
           const n = (d.network || "testnet").toLowerCase();
           let net = "testnet";
           if (n === "mainnet") net = "mainnet";
           else if (n === "reboottestnet" || n === "testnet") net = "testnet";
+          else net = n;
           selectOptionCard("network", net);
         }
+        updateDevNetworkNotes();
         const nm = (d.node_mode || "full").toString().toLowerCase().trim();
         selectOptionCard("node_mode", nm === "spv" ? "spv" : "full");
         const p2p = (d.p2p_connectivity || "both").toString().toLowerCase().trim();
@@ -2353,12 +2459,11 @@
         if (uaCommentPublishEnabled()) void refreshNodeTipPreview();
         updateUACommentTipUI();
         const net = ($("network") && $("network").value) || "";
-        const rpcWant = (net === "testnet" || net === "reboottestnet") ? "127.0.0.1:44555" : "127.0.0.1:22555";
+        const rpcWant = networkRPCDefault(net);
         const rpcEl = $("rpc");
         if (rpcEl) {
           rpcEl.placeholder = rpcWant + " ... empty disables";
-          const a = String(rpcEl.value || "").trim().toLowerCase();
-          if (!a || a === "127.0.0.1:22555" || a === "127.0.0.1:44555" || a === "127.0.0.1:22557" || a === "127.0.0.1:44556" || a === "127.0.0.1:18556") {
+          if (isStockWizardRPC(rpcEl.value)) {
             rpcEl.value = rpcWant;
           }
         }

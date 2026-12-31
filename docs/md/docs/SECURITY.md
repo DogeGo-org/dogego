@@ -24,6 +24,7 @@ The full read is `CODE_AUDIT.md` in the core module. That file is not copied int
 | Web UI remote reads | Balance/history leak over LAN | Wallet read APIs (`/api/wallet`, txs, utxos, addresses) are **loopback-only** by default; optional 6-digit PIN + WebAuthn for other dashboard reads when `webui_remote_auth` is on. **`DOGEGO_TRUST_PRIVATE_CLIENTS=1`** (DogeBox) treats RFC1918/link-local `RemoteAddr` as local only after a dashboard PIN session. Private clients can still read PIN status and unlock so that session can start. Set a PIN before enabling it. Keep webui bound to the pup IP |
 
 | Datadir | Tampering | OS file permissions; separate user account for the node process |
+| Regtest | Accidental public exposure of a development chain | P2P binds to `127.0.0.1`. Outbound peers must be loopback. No DNS seeds. DGR stays off. UPnP stays off. JSON-RPC must stay on loopback. Coins have no value |
 
 ## Built-in hardening against remote abuse
 

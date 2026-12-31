@@ -114,6 +114,7 @@ const sections = [
     links: [
       { label: "Bitcoin white paper (full text)", path: "docs/BITCOIN_WHITEPAPER.md" },
       { label: "Chain parameters", path: "docs/CHAIN_PARAMETERS.md" },
+      { label: "Regtest and new chains", path: "docs/CHAIN_PARAMETERS.md" },
       { label: "Architecture", path: "docs/ARCHITECTURE.md" },
     ],
   },

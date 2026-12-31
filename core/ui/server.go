@@ -1832,6 +1832,15 @@ func Start(ctx context.Context, cfg StartConfig) (baseURL string, err error) {
 
 	registerUACommentPreview(mux)
 
+	mux.HandleFunc("/api/networks", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(map[string]any{"networks": chain.ListNetworkInfo()})
+	})
+
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopback(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)

@@ -36,8 +36,25 @@ func ValidateAndNormalize(f *File) error {
 	if f.Network == "" {
 		f.Network = "testnet"
 	}
-	if _, err := chain.ParseNetwork(f.Network); err != nil {
+	parsedNet, err := chain.ParseNetwork(f.Network)
+	if err != nil {
 		return err
+	}
+	if chain.LocalOnly(parsedNet) {
+		f.Upnp = "disable"
+		f.DNSSeeds = nil
+		f.DogeGoRelayCGNAT.Enabled = false
+		if f.Peer != "" && !chain.HostIsLoopback(f.Peer) {
+			return fmt.Errorf("local-only chain refuses non-loopback peer %q", f.Peer)
+		}
+		for i, n := range f.AddedNodes {
+			if strings.TrimSpace(n) != "" && !chain.HostIsLoopback(n) {
+				return fmt.Errorf("addnode[%d]: local-only chain refuses non-loopback peer %q", i, n)
+			}
+		}
+		if f.RPCAddr != "" && !chain.HostIsLoopback(f.RPCAddr) {
+			return fmt.Errorf("local-only chain requires loopback JSON-RPC, got %q", f.RPCAddr)
+		}
 	}
 	if f.DataDir == "" {
 		return fmt.Errorf("datadir is required")
@@ -240,5 +257,9 @@ func ValidateAndNormalize(f *File) error {
 		f.GpuMinerDevice = strings.TrimSpace(f.GpuMinerDevice)
 	}
 	EnsureDGRForP2P(f)
+	if chain.LocalOnly(parsedNet) {
+		f.DogeGoRelayCGNAT.Enabled = false
+		f.Upnp = "disable"
+	}
 	return nil
 }

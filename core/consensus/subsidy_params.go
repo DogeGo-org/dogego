@@ -17,15 +17,21 @@ type SubsidyParams struct {
 // LookupSubsidyParams returns subsidy parameters for height on Dogecoin networks.
 func LookupSubsidyParams(net chain.Network, height int64) SubsidyParams {
 	const mainHalving = int64(100_000)
-	switch net {
-	case chain.RebootTestnet:
-		return SubsidyParams{SimplifiedRewards: true, HalvingInterval: mainHalving, TailRewardFromHeight1: true}
-	case chain.MainnetDogecoin:
-		if height < 145_000 {
-			return SubsidyParams{SimplifiedRewards: false, HalvingInterval: mainHalving}
-		}
+	spec, ok := chain.SpecFor(net)
+	if !ok {
 		return SubsidyParams{SimplifiedRewards: true, HalvingInterval: mainHalving}
-	default:
-		return SubsidyParams{SimplifiedRewards: true, HalvingInterval: mainHalving}
+	}
+	simplified := spec.SimplifiedRewards
+	if spec.SimplifiedRewardsFromHeight > 0 && height < spec.SimplifiedRewardsFromHeight {
+		simplified = false
+	}
+	halving := spec.HalvingInterval
+	if halving <= 0 {
+		halving = mainHalving
+	}
+	return SubsidyParams{
+		SimplifiedRewards:     simplified,
+		HalvingInterval:       halving,
+		TailRewardFromHeight1: spec.TailRewardFromHeight1,
 	}
 }

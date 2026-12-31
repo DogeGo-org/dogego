@@ -32,7 +32,7 @@ Open **Docs** in the dashboard (`http://localhost:2013/` by default), or read th
 | Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) | Docs tab | Packages, data flow |
 | **Contributors** | **[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)** | Docs tab | Repo map, how to add RPC/consensus |
 | **Third-party dependencies** | **[DEPENDENCIES.md](DEPENDENCIES.md)** | Docs tab + website guide | Go modules, C libraries, fonts, GitHub, and DNS, and where each one is used |
-| **Chain / networks** | **[CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md)** | Docs tab | Mainnet, testnet, seeds, genesis, checkpoints |
+| **Chain / networks** | **[CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md)** | Docs tab | Mainnet, testnet, regtest, seeds, genesis, checkpoints, adding a new chain |
 | Native storage | [OPERATOR.md](OPERATOR.md) § Data layout | Overview / Guide | header journal, `rawblocks/`, `indexes/db/` |
 | Security | [SECURITY.md](SECURITY.md) | Guide | Threat model, P2P DoS caps, peer panic isolation, local HTTPS |
 | Parity / gaps | [ROADMAP.md](../ROADMAP.md), [CORE_PARITY_GAPS.md](CORE_PARITY_GAPS.md) | Docs tab (Features section) | Engineering checklist + Core backlog |
@@ -48,7 +48,7 @@ Track documentation work in **ROADMAP.md → Phase 12 - Documentation & integrat
 ## Quick links
 
 - **Foundations:** [BITCOIN_WHITEPAPER.md](BITCOIN_WHITEPAPER.md) - Satoshi Nakamoto (2008); also in Docs tab → Bitcoin white paper
-- **Chain / networks:** [CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md) - mainnet, reboot testnet, seeds (**`seed.dogego.org`** and **`seed.thedogego.org`** on mainnet, **`tseed.dogego.org`** and **`tseed.thedogego.org`** on reboot testnet), genesis
+- **Chain / networks:** [CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md) - mainnet, reboot testnet, local regtest, seeds (**`seed.dogego.org`** and **`seed.thedogego.org`** on mainnet, **`tseed.dogego.org`** and **`tseed.thedogego.org`** on reboot testnet), genesis, and how to compile a new Layer 1 or testnet
 - **Install:** [PACKAGING.md](PACKAGING.md) - Windows Setup, macOS `.dmg`, Linux packages, start at sign-in
 - **Upgrades:** [UPGRADES.md](UPGRADES.md) - GitHub update notify → download → install (Setup / binary / DMG / deb)
 - **First run:** [OPERATOR.md](OPERATOR.md) + setup wizard (`dogego node` without datadir)

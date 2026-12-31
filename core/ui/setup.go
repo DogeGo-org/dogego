@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"dogego/chain"
 	"dogego/config"
 	"dogego/httptls"
 	"dogego/netfw/cgnat"
@@ -193,9 +194,10 @@ func RunSetupWizard(ctx context.Context, listenAddr string, seed config.File, sa
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(struct {
 			config.File
-			InstallerAutostart string `json:"installer_autostart,omitempty"`
-			InstallerLocale    string `json:"installer_locale,omitempty"`
-		}{seed, config.InstallerAutostart(), config.InstallerLocale()})
+			InstallerAutostart string              `json:"installer_autostart,omitempty"`
+			InstallerLocale    string              `json:"installer_locale,omitempty"`
+			Networks           []chain.NetworkInfo `json:"networks"`
+		}{seed, config.InstallerAutostart(), config.InstallerLocale(), chain.ListNetworkInfo()})
 	})
 	mux.HandleFunc("/api/setup/quit", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

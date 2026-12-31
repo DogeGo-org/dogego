@@ -53,11 +53,9 @@ func inspectSetupDataDir(dataDir string) setupDataDirReport {
 		return rep
 	}
 	rep.Exists = true
-	for _, slug := range []string{"mainnet", "testnet"} {
-		net, err := chain.ParseNetwork(slug)
-		if err != nil {
-			continue
-		}
+	for _, spec := range chain.ListSpecs() {
+		slug := spec.ID
+		net := spec.Net
 		sub, err := chain.ChainDataDirName(net)
 		if err != nil {
 			continue

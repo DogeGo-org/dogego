@@ -36,7 +36,7 @@ func verifyFieldHeaderPoW(net chain.Network, height int64, h80 []byte) error {
 	}
 	bits := binary.LittleEndian.Uint32(h80[72:76])
 	ph := pow.ScryptHashLE(h80)
-	if err := pow.CheckProofOfWorkLE(ph, bits, PowLimitHex); err != nil {
+	if err := pow.CheckProofOfWorkLE(ph, bits, dc.PowLimit()); err != nil {
 		return fmt.Errorf("height %d pow: %w", height, err)
 	}
 	if p.RelaxedPoW {

@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> 或 <code>./dogego node -network mainnet</code>",
     "step3Title": "打开仪表盘",
     "step3Body": "浏览器访问 <code>localhost:2013</code>。首次运行会打开设置向导。",
-    "note": "P2P user-agent 在网络上宣告 <code>/DogeGo:0.1.4-beta/</code>。不是 Shibetoshi，也不是 Dogecoin Core。",
+    "note": "P2P user-agent 在网络上宣告 <code>/DogeGo:0.1.5-beta/</code>。不是 Shibetoshi，也不是 Dogecoin Core。",
     "windowTitle": "dogego node",
     "running": "运行中",
     "logAria": "节点启动日志",
     "lines": [
-      "DogeGo 0.1.4-beta (1.14.9) · 更快的 Dogecoin 全节点",
+      "DogeGo 0.1.5-beta (1.14.9) · 更快的 Dogecoin 全节点",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  首次运行打开设置向导",
       "JSON-RPC  http://127.0.0.1:22555/  (启用时使用 cookie 认证)",
@@ -393,6 +393,10 @@
       "segwit": {
         "title": "SegWit ready",
         "body": "BIP141 解释器、witness 序列化以及 weight/vsize 工具现已提供，与 Dogecoin Core 保持一致。CLTV 已经生效。软分叉遵循 Core 的时间表；关于升级对节点和矿工的影响，请参阅 <a href=\"https://github.com/dogego-org/dogego/blob/main/core/docs/SEGWIT_STATUS.md\">SEGWIT_STATUS.md</a>。"
+      },
+      "regtest": {
+        "title": "本地 regtest",
+        "body": "本机上的私有开发链。Core 1.14.9 参数、即时简单区块、P2P 为 <code>127.0.0.1:18444</code>、RPC <code>18332</code>。币没有价值。向导配置 <strong>本地 regtest</strong> 使其与 Dogecoin 主网和重启测试网隔离。"
       }
     }
   },
@@ -771,11 +775,12 @@
   },
   "networks": {
     "title": "网络与端口",
-    "intro": "在 dogecoinconf.json（或安装向导）中将 network 设为 mainnet 或 testnet。JSON-RPC 与入站 P2P 与 Dogecoin Core 相同：主网 22555 / 22556，重启测试网 44555 / 44556。仅当 Dogecoin Core 已占用 22555 时使用 22557。",
+    "intro": "在 <code>dogecoinconf.json</code>（或安装向导）中将 <code>network</code> 设为 <code>mainnet</code>、<code>testnet</code> 或 <code>regtest</code>。默认值与 Dogecoin Core 相同：主网 JSON-RPC <code>22555</code> / P2P <code>22556</code>，重启测试网 <code>44555</code> / <code>44556</code>，regtest <code>18332</code> / <code>18444</code>。Regtest 仅在回环地址监听。可选：用 <code>port</code>（Core <code>-port</code>）更改 P2P，用 <code>dogego_relay_cgnat.relay_port</code>（默认 <code>24433</code>）更改 DGR QUIC UDP。公网入站需转发对应 TCP/UDP。仅当 Core 已占用 <code>22555</code> 时使用 RPC <code>22557</code>。要编译新的 Layer 1 或测试网，见 <a href=\"guide/?path=docs%2FCHAIN_PARAMETERS.md\">链参数</a>。",
     "headers": {
       "service": "服务",
       "mainnet": "Mainnet",
-      "rebootTestnet": "重启 testnet"
+      "rebootTestnet": "重启 testnet",
+      "regtest": "Regtest"
     },
     "rows": {
       "webDashboard": {
@@ -803,7 +808,7 @@
       },
       "testnetAddresses": {
         "service": "Testnet 地址",
-        "value": "重启 testnet：所有 P2PKH 地址以 T 开头（前缀 0x41）"
+        "value": "重启 testnet：所有 P2PKH 地址以 <code>T</code> 开头（前缀 0x41）。Regtest 使用 Core 1.14.9 前缀（<code>m</code> / <code>n</code>）。"
       }
     }
   },
@@ -921,7 +926,7 @@
   "footer": {
     "tagline": "更快的 Dogecoin 全节点，用 Go 编写，从浏览器运维。",
     "uaLabel": "P2P user-agent",
-    "uaNote": "在网络上宣告为 DogeGo。不是 Shibetoshi，也不是 Dogecoin Core。可选注释：<code>/DogeGo:0.1.4-beta(你的备注)/</code>",
+    "uaNote": "在网络上宣告为 DogeGo。不是 Shibetoshi，也不是 Dogecoin Core。可选注释：<code>/DogeGo:0.1.5-beta(你的备注)/</code>",
     "productHeading": "产品",
     "productFullnode": "全节点",
     "productRoadmap": "Roadmap",
@@ -936,7 +941,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "端口与网络",
-    "copyright": "DogeGo v0.1.4-beta · Dogecoin 节点 · dogego.org",
+    "copyright": "DogeGo v0.1.5-beta · Dogecoin 节点 · dogego.org",
     "disclaimer": "主网规则遵循 Dogecoin Core（无协议分叉）。DogeGo Core 使用原生 Go 存储。可选自证在文档标签（功能）/ dogego cert live-soak。",
     "devDocs": "文档",
     "devCredits": "致谢"

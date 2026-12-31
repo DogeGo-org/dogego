@@ -50,15 +50,20 @@ func ValidateUACommentTip(addr, network string) error {
 		net = "testnet"
 	}
 	ver := payload[0]
-	switch net {
-	case "mainnet":
-		if ver != 30 && ver != 22 {
-			return fmt.Errorf("address %q is not a mainnet address", addr)
-		}
-	default:
-		if ver != 0x41 && ver != 0x42 && ver != 0x71 && ver != 0xc4 {
-			return fmt.Errorf("address %q is not a testnet address", addr)
-		}
+	parsed, err := chain.ParseNetwork(net)
+	if err != nil {
+		return fmt.Errorf("unknown network %q", net)
 	}
-	return nil
+	p, err := chain.ParamsFor(parsed)
+	if err != nil {
+		return err
+	}
+	if ver == p.PubkeyHashAddrID || ver == p.ScriptHashAddrID {
+		return nil
+	}
+	// Classic testnet prefixes remain accepted on reboot testnet so old tip addresses still load.
+	if parsed == chain.RebootTestnet && (ver == 0x71 || ver == 0xc4) {
+		return nil
+	}
+	return fmt.Errorf("address %q is not a %s address", addr, chain.NetworkID(parsed))
 }

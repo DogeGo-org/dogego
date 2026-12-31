@@ -31,7 +31,7 @@ func execGetInfo(chainName string, j HeaderJournal, raw *store.RawBlockStore, pa
 		proto = p
 	}
 	cn := strings.ToLower(strings.TrimSpace(chainName))
-	testnet := cn == "test" || cn == "testnet"
+	testnet := cn != "main" && cn != "mainnet"
 	relay := 0.0
 	if paths != nil && paths.FeeFilter != nil {
 		relay = float64(paths.FeeFilter()) / 1e8

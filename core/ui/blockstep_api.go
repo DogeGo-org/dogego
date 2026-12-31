@@ -555,14 +555,14 @@ func blockstepRPCChainName(networkSlug string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	switch net {
-	case chain.MainnetDogecoin:
-		return "main", nil
-	case chain.RebootTestnet:
-		return "test", nil
-	default:
+	name := chain.RPCChainName(net)
+	if name == "" {
 		return "", fmt.Errorf("unknown network")
 	}
+	if name == "testnet" {
+		return "test", nil
+	}
+	return name, nil
 }
 
 func blockstepVinNav(jm map[string]interface{}, txIx *store.TxIndex, raw *store.RawBlockStore, canJump bool) []map[string]any {

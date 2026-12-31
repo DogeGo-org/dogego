@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> ou <code>./dogego node -network mainnet</code>",
     "step3Title": "Abrir o painel",
     "step3Body": "Browser em <code>localhost:2013</code>. A primeira execução abre o assistente de configuração.",
-    "note": "O user-agent P2P anuncia <code>/DogeGo:0.1.4-beta/</code> na rede. Nem Shibetoshi, nem Dogecoin Core.",
+    "note": "O user-agent P2P anuncia <code>/DogeGo:0.1.5-beta/</code> na rede. Nem Shibetoshi, nem Dogecoin Core.",
     "windowTitle": "dogego node",
     "running": "A executar",
     "logAria": "Registo de arranque do nó",
     "lines": [
-      "DogeGo 0.1.4-beta (1.14.9) · Nó Dogecoin completo muito mais rápido",
+      "DogeGo 0.1.5-beta (1.14.9) · Nó Dogecoin completo muito mais rápido",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  assistente de config na primeira execução",
       "JSON-RPC  http://127.0.0.1:22555/  (auth cookie quando ativada)",
@@ -393,6 +393,10 @@
       "segwit": {
         "title": "SegWit ready",
         "body": "Interpretador BIP141, serialização witness e utilitários weight/vsize já incluídos, alinhados com o Dogecoin Core. O CLTV já está ativo. O softfork segue o calendário do Core; veja <a href=\"https://github.com/dogego-org/dogego/blob/main/core/docs/SEGWIT_STATUS.md\">SEGWIT_STATUS.md</a> para os efeitos da atualização em nós e mineradores."
+      },
+      "regtest": {
+        "title": "Regtest local",
+        "body": "Cadeia de desenvolvimento privada neste PC. Parâmetros Core 1.14.9, blocos fáceis instantâneos, P2P em <code>127.0.0.1:18444</code>, RPC <code>18332</code>. As moedas não têm valor. O perfil do assistente <strong>Regtest local</strong> mantém-no fora da mainnet Dogecoin e da testnet reiniciada."
       }
     }
   },
@@ -771,11 +775,12 @@
   },
   "networks": {
     "title": "Redes e portas",
-    "intro": "Defina network como mainnet ou testnet em dogecoinconf.json (ou no assistente). JSON-RPC e P2P de entrada coincidem com o Dogecoin Core: mainnet 22555 / 22556, reboot testnet 44555 / 44556. Use 22557 só se o Dogecoin Core já estiver em 22555.",
+    "intro": "Defina <code>network</code> como <code>mainnet</code>, <code>testnet</code> ou <code>regtest</code> em <code>dogecoinconf.json</code> (ou no assistente). Os valores por omissão coincidem com o Dogecoin Core: JSON-RPC mainnet <code>22555</code> / P2P <code>22556</code>, testnet reiniciado <code>44555</code> / <code>44556</code>, regtest <code>18332</code> / <code>18444</code>. O regtest só escuta em loopback. Opcional: altere o P2P com <code>port</code> (Core <code>-port</code>) e o QUIC UDP DGR com <code>dogego_relay_cgnat.relay_port</code> (predefinição <code>24433</code>) no assistente, nas definições ou no ficheiro de config. Encaminhe TCP/UDP para entrada em redes públicas. Use RPC <code>22557</code> só se o Core já estiver em <code>22555</code>. Para compilar uma nova Layer 1 ou testnet, veja <a href=\"guide/?path=docs%2FCHAIN_PARAMETERS.md\">Parâmetros da cadeia</a>.",
     "headers": {
       "service": "Serviço",
       "mainnet": "Mainnet",
-      "rebootTestnet": "Testnet reiniciado"
+      "rebootTestnet": "Testnet reiniciado",
+      "regtest": "Regtest"
     },
     "rows": {
       "webDashboard": {
@@ -803,7 +808,7 @@
       },
       "testnetAddresses": {
         "service": "Endereços testnet",
-        "value": "Testnet reiniciado: todos os endereços P2PKH começam por T (prefixo 0x41)"
+        "value": "Testnet reiniciado: todos os endereços P2PKH começam por <code>T</code> (prefixo 0x41). O regtest usa os prefixos Core 1.14.9 (<code>m</code> / <code>n</code>)."
       }
     }
   },
@@ -921,7 +926,7 @@
   "footer": {
     "tagline": "Nó Dogecoin completo muito mais rápido, escrito em Go e operado a partir do browser.",
     "uaLabel": "User-agent P2P",
-    "uaNote": "Anuncia como DogeGo na rede. Nem Shibetoshi, nem Dogecoin Core. Comentário opcional: <code>/DogeGo:0.1.4-beta(a-sua-nota)/</code>",
+    "uaNote": "Anuncia como DogeGo na rede. Nem Shibetoshi, nem Dogecoin Core. Comentário opcional: <code>/DogeGo:0.1.5-beta(a-sua-nota)/</code>",
     "productHeading": "Produto",
     "productFullnode": "Nó completo",
     "productRoadmap": "Roadmap",
@@ -936,7 +941,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "Portas e redes",
-    "copyright": "DogeGo v0.1.4-beta · Nó Dogecoin · dogego.org",
+    "copyright": "DogeGo v0.1.5-beta · Nó Dogecoin · dogego.org",
     "disclaimer": "As regras da mainnet seguem o Dogecoin Core (sem forks de protocolo). O DogeGo Core é código separado, com armazenamento Go nativo. Autocertificação opcional no separador Docs (secção Funcionalidades) / dogego cert live-soak.",
     "devDocs": "Documentação",
     "devCredits": "Créditos"

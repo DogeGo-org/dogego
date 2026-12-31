@@ -50,7 +50,7 @@ func execGetMiningInfo(j HeaderJournal, pool *mempool.Pool, txIndex *store.TxInd
 		cw = pow.ChainworkHex(w)
 	}
 	cn := strings.ToLower(strings.TrimSpace(chainName))
-	testnet := cn == "test" || cn == "testnet"
+	testnet := cn != "main" && cn != "mainnet"
 	net := networkFromChainName(chainName)
 	var chainWarns []string
 	if !sync.ibd && !connectBusy && !headersLead {

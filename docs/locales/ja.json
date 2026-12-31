@@ -272,12 +272,12 @@
     "step2Body": "<code>./dogego</code> または <code>./dogego node -network mainnet</code>",
     "step3Title": "ダッシュボードを開く",
     "step3Body": "ブラウザで <code>localhost:2013</code>。初回起動でセットアップウィザード。",
-    "note": "P2P user-agent はネットワーク上で <code>/DogeGo:0.1.4-beta/</code> を告知します。Shibetoshi でも Dogecoin Core でもありません。",
+    "note": "P2P user-agent はネットワーク上で <code>/DogeGo:0.1.5-beta/</code> を告知します。Shibetoshi でも Dogecoin Core でもありません。",
     "windowTitle": "dogego node",
     "running": "実行中",
     "logAria": "ノード起動ログ",
     "lines": [
-      "DogeGo 0.1.4-beta (1.14.9) · より高速な Dogecoin フルノード",
+      "DogeGo 0.1.5-beta (1.14.9) · より高速な Dogecoin フルノード",
       "$ cd core && ./dogego",
       "Web UI  http://localhost:2013/  ·  初回はセットアップウィザード",
       "JSON-RPC  http://127.0.0.1:22555/  (有効時 cookie 認証)",
@@ -393,6 +393,10 @@
       "segwit": {
         "title": "SegWit ready",
         "body": "BIP141 インタープリター、witness シリアライズ、weight/vsize ヘルパーを現時点で搭載し、Dogecoin Core に準拠しています。CLTV はすでに有効。ソフトフォークは Core のスケジュールに従います。ノードとマイナーへの影響は <a href=\"https://github.com/dogego-org/dogego/blob/main/core/docs/SEGWIT_STATUS.md\">SEGWIT_STATUS.md</a> を参照してください。"
+      },
+      "regtest": {
+        "title": "ローカル regtest",
+        "body": "この PC 上のプライベート開発チェーン。Core 1.14.9 パラメータ、即時の易しいブロック、P2P は <code>127.0.0.1:18444</code>、RPC は <code>18332</code>。コインに価値はありません。ウィザードの <strong>ローカル regtest</strong> プロファイルは Dogecoin メインネットとリブート testnet から切り離します。"
       }
     }
   },
@@ -771,11 +775,12 @@
   },
   "networks": {
     "title": "ネットワークとポート",
-    "intro": "dogecoinconf.json（またはセットアップウィザード）で network を mainnet または testnet に設定します。JSON-RPC と着信 P2P は Dogecoin Core と同じです：mainnet 22555 / 22556、reboot testnet 44555 / 44556。Dogecoin Core がすでに 22555 を使っているときだけ 22557 を使います。",
+    "intro": "<code>dogecoinconf.json</code>（またはセットアップウィザード）で <code>network</code> を <code>mainnet</code>、<code>testnet</code>、または <code>regtest</code> に設定します。既定値は Dogecoin Core と同じです：メインネット JSON-RPC <code>22555</code> / P2P <code>22556</code>、リブート testnet <code>44555</code> / <code>44556</code>、regtest <code>18332</code> / <code>18444</code>。Regtest はループバックのみで待ち受けます。任意：ウィザード、設定、または conf で <code>port</code>（Core <code>-port</code>）により P2P を、<code>dogego_relay_cgnat.relay_port</code>（既定 <code>24433</code>）により DGR QUIC UDP を変更できます。公開ネットワークの着信には対応する TCP/UDP を転送してください。Core がすでに <code>22555</code> を使っているときだけ RPC <code>22557</code> を使います。新しい Layer 1 や testnet をコンパイルする場合は <a href=\"guide/?path=docs%2FCHAIN_PARAMETERS.md\">チェーンパラメータ</a> を参照してください。",
     "headers": {
       "service": "サービス",
       "mainnet": "Mainnet",
-      "rebootTestnet": "リブート testnet"
+      "rebootTestnet": "リブート testnet",
+      "regtest": "Regtest"
     },
     "rows": {
       "webDashboard": {
@@ -803,7 +808,7 @@
       },
       "testnetAddresses": {
         "service": "Testnet アドレス",
-        "value": "リブート testnet：すべての P2PKH アドレスは T で始まる（プレフィックス 0x41）"
+        "value": "リブート testnet：すべての P2PKH アドレスは <code>T</code> で始まる（プレフィックス 0x41）。Regtest は Core 1.14.9 のプレフィックス（<code>m</code> / <code>n</code>）を使います。"
       }
     }
   },
@@ -921,7 +926,7 @@
   "footer": {
     "tagline": "より高速な Dogecoin フルノード、Go で書かれブラウザから運用。",
     "uaLabel": "P2P user-agent",
-    "uaNote": "ネットワーク上では DogeGo として告知します。Shibetoshi でも Dogecoin Core でもありません。任意コメント：<code>/DogeGo:0.1.4-beta(your-note)/</code>",
+    "uaNote": "ネットワーク上では DogeGo として告知します。Shibetoshi でも Dogecoin Core でもありません。任意コメント：<code>/DogeGo:0.1.5-beta(your-note)/</code>",
     "productHeading": "製品",
     "productFullnode": "フルノード",
     "productRoadmap": "Roadmap",
@@ -936,7 +941,7 @@
     "devGithub": "GitHub",
     "devReleases": "Releases",
     "devNetworks": "ポートとネットワーク",
-    "copyright": "DogeGo v0.1.4-beta · Dogecoin Node · dogego.org",
+    "copyright": "DogeGo v0.1.5-beta · Dogecoin Node · dogego.org",
     "disclaimer": "メインネットの規則は Dogecoin Core に従います（プロトコルフォークなし）。DogeGo Core はネイティブな Go ストレージを使います。任意の自己認証は Docs タブ（機能）/ dogego cert live-soak。",
     "devDocs": "ドキュメント",
     "devCredits": "クレジット"

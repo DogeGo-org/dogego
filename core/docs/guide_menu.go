@@ -50,6 +50,7 @@ func GuideMenu() []GuideMenuSection {
 			Links: []GuideMenuLink{
 				{Label: "Bitcoin white paper (full text)", Path: "docs/BITCOIN_WHITEPAPER.md"},
 				{Label: "Chain parameters", Path: "docs/CHAIN_PARAMETERS.md"},
+				{Label: "Regtest and new chains", Path: "docs/CHAIN_PARAMETERS.md"},
 				{Label: "Architecture", Path: "docs/ARCHITECTURE.md"},
 			},
 		},

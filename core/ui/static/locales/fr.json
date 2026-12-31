@@ -514,7 +514,7 @@
     },
     "network": {
       "label": "Réseau",
-      "help": "mainnet = Dogecoin réel. testnet = testnet reboot. Mainnet + testnet lance les deux nœuds dans ce dossier (localhost:2013 et localhost:2014). Redémarrez pour appliquer."
+      "help": "mainnet = Dogecoin réel. testnet = testnet reboot. regtest = chaîne de développement locale sans valeur. Mainnet + testnet lance les deux nœuds dans ce dossier (localhost:2013 et localhost:2014). Redémarrez pour appliquer."
     },
     "nodeMode": {
       "label": "Mode du nœud",
@@ -963,11 +963,15 @@
       },
       "testnet": {
         "title": "Testnet",
-        "sub": "Testnet reboot dans ce dépôt"
+        "sub": "Chaîne d'essai publique. Les pièces n'ont aucune valeur."
       },
       "both": {
         "title": "Mainnet + testnet",
         "sub": "Les deux nœuds ensemble"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Chaîne de développement locale. Blocs instantanés. Reste sur ce PC."
       }
     },
     "networkWizard": {
@@ -978,6 +982,10 @@
       "testnet": {
         "title": "Testnet",
         "sub": "Bac à sable sûr - recommandé pour commencer"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Chaîne de développement locale. Blocs instantanés. Pas de pairs publics."
       }
     },
     "mode": {
@@ -2024,7 +2032,7 @@
     },
     "network": {
       "label": "Réseau",
-      "help": "mainnet est le Dogecoin de production. testnet est la chaîne de test reboot de ce dépôt."
+      "help": "mainnet est le Dogecoin de production. testnet est la chaîne de test reboot. regtest est une chaîne de développement locale. Les pièces n'ont aucune valeur."
     },
     "chainDisk": {
       "label": "Disque chaîne",

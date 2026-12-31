@@ -49,7 +49,7 @@
     "operatingSystem": "Windows, macOS, Linux, FreeBSD, OpenBSD, NetBSD",
     "description": "An open-source Dogecoin full node in Go with a built-in web dashboard, GitHub auto-updates, wallet backup reminders, BlockStep explorer, and Core-compatible JSON-RPC.",
     "url": "https://dogego.org",
-    "softwareVersion": "0.1.4-beta",
+    "softwareVersion": "0.1.5-beta",
     "author": { "@type": "Organization", "name": "DogeGo" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
@@ -81,7 +81,7 @@
       <span class="topbar-brand">DogeGo</span>
     </a>
     <span class="badge badge-beta" data-i18n="beta">Beta</span>
-    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.4-beta (1.14.9)</span>
+    <span class="topbar-ver" id="topbar-version" title="DogeGo version">0.1.5-beta (1.14.9)</span>
     <span class="topbar-spacer"></span>
     <a href="#download" class="topbar-cta desktop-only">
       <span class="material-icons-round" aria-hidden="true">download</span>
@@ -203,7 +203,7 @@
                 <img src="assets/dogecoin.svg" alt="" width="24" height="24">
                 <span class="demo-topbar-brand">DogeGo</span>
                 <span class="badge badge-beta badge-sm" data-i18n="beta">Beta</span>
-                <span class="demo-topbar-ver">0.1.4-beta (1.14.9)</span>
+                <span class="demo-topbar-ver">0.1.5-beta (1.14.9)</span>
                 <span class="demo-badge demo-badge-full" data-i18n="demo.full">full</span>
                 <span class="demo-badge demo-badge-mainnet" data-i18n="demo.mainnet">mainnet</span>
                 <span class="demo-topbar-spacer"></span>
@@ -589,7 +589,7 @@
           </div>
           <p class="console-howto-note">
             <span class="material-icons-round" aria-hidden="true">info</span>
-            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.4-beta/</code> on the network. Not Shibetoshi, not Core.</span>
+            <span data-i18n-html="console.note">P2P user-agent announces <code>/DogeGo:0.1.5-beta/</code> on the network. Not Shibetoshi, not Core.</span>
           </p>
         </div>
         <div class="demo-console-wrap">
@@ -601,7 +601,7 @@
               <span class="material-icons-round" aria-hidden="true">terminal</span>
               <span data-i18n="console.windowTitle">dogego node</span>
             </span>
-            <code class="demo-ua">/DogeGo:0.1.4-beta/</code>
+            <code class="demo-ua">/DogeGo:0.1.5-beta/</code>
             <span class="demo-console-live"><span class="demo-pulse"></span> <span data-i18n="console.running">Running</span></span>
           </div>
           <div class="demo-console-body" id="demo-console-log" aria-live="polite" data-i18n-aria="console.logAria"></div>
@@ -640,6 +640,11 @@
             <span class="material-icons-round feature-icon" aria-hidden="true">science</span>
             <h3 data-i18n="features.items.testnet.title">Reboot testnet</h3>
             <p data-i18n-html="features.items.testnet.body">Fresh testnet with addresses starting with <strong>T</strong> (for test). Real scrypt PoW like Core (RelaxedPoW off). Digishield min-difficulty helps solo mining when hashrate is low. Port <code>44556</code>. Peers are found through the built-in DNS seeds <code>tseed.dogego.org</code> and <code>tseed.thedogego.org</code>.</p>
+          </article>
+          <article class="feature-card" data-doc="guide/?path=docs%2FCHAIN_PARAMETERS.md">
+            <span class="material-icons-round feature-icon" aria-hidden="true">science</span>
+            <h3 data-i18n="features.items.regtest.title">Local regtest</h3>
+            <p data-i18n-html="features.items.regtest.body">Private development chain on this PC. Core 1.14.9 parameters, instant easy blocks, P2P on <code>127.0.0.1:18444</code>, RPC <code>18332</code>. Coins have no value. The wizard profile <strong>Local regtest</strong> keeps it off Dogecoin mainnet and reboot testnet.</p>
           </article>
           <article class="feature-card" data-doc="guide/?path=docs%2FWEB_UI.md">
             <span class="material-icons-round feature-icon" aria-hidden="true">search</span>
@@ -1273,7 +1278,7 @@
       <div class="container">
         <header class="section-header">
           <h2 id="networks-title" data-i18n="networks.title">Networks &amp; ports</h2>
-          <p class="section-lead" data-i18n="networks.intro">Set <code>network</code> to <code>mainnet</code> or <code>testnet</code> in <code>dogecoinconf.json</code> (or the setup wizard). Defaults match Dogecoin Core: mainnet JSON-RPC <code>22555</code> / P2P <code>22556</code>, reboot testnet <code>44555</code> / <code>44556</code>. Optional: change P2P with <code>port</code> (Core <code>-port</code>) and DGR QUIC UDP with <code>dogego_relay_cgnat.relay_port</code> (default <code>24433</code>) in the wizard, Settings, or conf - forward matching TCP/UDP for inbound. Use RPC <code>22557</code> only if Core already listens on <code>22555</code>.</p>
+          <p class="section-lead" data-i18n-html="networks.intro">Set <code>network</code> to <code>mainnet</code>, <code>testnet</code>, or <code>regtest</code> in <code>dogecoinconf.json</code> (or the setup wizard). Defaults match Dogecoin Core: mainnet JSON-RPC <code>22555</code> / P2P <code>22556</code>, reboot testnet <code>44555</code> / <code>44556</code>, regtest <code>18332</code> / <code>18444</code>. Regtest listens on loopback only. Optional: change P2P with <code>port</code> (Core <code>-port</code>) and DGR QUIC UDP with <code>dogego_relay_cgnat.relay_port</code> (default <code>24433</code>) in the wizard, Settings, or conf. Forward matching TCP/UDP for inbound on public networks. Use RPC <code>22557</code> only if Core already listens on <code>22555</code>. To compile a new Layer 1 or testnet, see <a href="guide/?path=docs%2FCHAIN_PARAMETERS.md">Chain parameters</a>.</p>
         </header>
         <div class="network-table-wrap">
           <table class="network-table">
@@ -1282,6 +1287,7 @@
                 <th scope="col" data-i18n="networks.headers.service">Service</th>
                 <th scope="col" data-i18n="networks.headers.mainnet">Mainnet</th>
                 <th scope="col" data-i18n="networks.headers.rebootTestnet">Reboot testnet</th>
+                <th scope="col" data-i18n="networks.headers.regtest">Regtest</th>
               </tr>
             </thead>
             <tbody>
@@ -1289,34 +1295,39 @@
                 <td data-i18n="networks.rows.webDashboard.service">Web dashboard</td>
                 <td><code>127.0.0.1:2013</code></td>
                 <td><code>127.0.0.1:2013</code></td>
+                <td><code>127.0.0.1:2013</code></td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.jsonRpc.service">JSON-RPC</td>
                 <td><code>127.0.0.1:22555</code></td>
                 <td><code>127.0.0.1:44555</code></td>
+                <td><code>127.0.0.1:18332</code></td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.p2p.service">P2P (default; override with port)</td>
                 <td><code>:22556</code></td>
                 <td><code>:44556</code></td>
+                <td><code>127.0.0.1:18444</code></td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.dgr.service">DGR relay QUIC (UDP)</td>
                 <td><code>:24433</code></td>
                 <td><code>:24433</code></td>
+                <td>off</td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.dnsSeed.service">DNS seed</td>
                 <td><a href="https://seed.dogego.org" rel="noopener"><code>seed.dogego.org</code></a> and <code>seed.thedogego.org</code> (queried first), <code>seed.multidoge.org</code>, <code>seed2.multidoge.org</code>, <code>seed.dogecoin.org</code></td>
                 <td data-i18n-html="networks.rows.dnsSeed.rebootTestnet"><a href="https://tseed.dogego.org" rel="noopener"><code>tseed.dogego.org</code></a> and <a href="https://tseed.thedogego.org" rel="noopener"><code>tseed.thedogego.org</code></a> (built in, queried first)</td>
+                <td>none (local only)</td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.configFile.service">Config file</td>
-                <td colspan="2" data-i18n="networks.rows.configFile.value">dogecoinconf.json in your data directory</td>
+                <td colspan="3" data-i18n="networks.rows.configFile.value">dogecoinconf.json in your data directory</td>
               </tr>
               <tr>
                 <td data-i18n="networks.rows.testnetAddresses.service">Testnet addresses</td>
-                <td colspan="2" data-i18n-html="networks.rows.testnetAddresses.value">Reboot testnet: all P2PKH addresses start with <code>T</code> (prefix 0x41)</td>
+                <td colspan="3" data-i18n-html="networks.rows.testnetAddresses.value">Reboot testnet: all P2PKH addresses start with <code>T</code> (prefix 0x41). Regtest uses Core 1.14.9 prefixes (<code>m</code> / <code>n</code>).</td>
               </tr>
             </tbody>
           </table>
@@ -1548,10 +1559,10 @@ go build -o dogego ./cmd/dogego
           <span class="material-icons-round" aria-hidden="true">hub</span>
           <div>
             <span class="footer-ua-label" data-i18n="footer.uaLabel">P2P user-agent</span>
-            <code>/DogeGo:0.1.4-beta/</code>
+            <code>/DogeGo:0.1.5-beta/</code>
           </div>
         </div>
-        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.4-beta(your-note)/</code></p>
+        <p class="footer-ua-note" data-i18n-html="footer.uaNote">Announces as DogeGo on the wire. Not Shibetoshi, not Core. Optional comment: <code>/DogeGo:0.1.5-beta(your-note)/</code></p>
       </div>
 
       <div class="footer-col">
@@ -1583,7 +1594,7 @@ go build -o dogego ./cmd/dogego
     </div>
 
     <div class="container footer-bottom">
-      <p data-i18n="footer.copyright">DogeGo v0.1.4-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
+      <p data-i18n="footer.copyright">DogeGo v0.1.5-beta · Dogecoin Node · <a href="https://dogego.org">dogego.org</a></p>
       <p class="footer-disclaimer" data-i18n="footer.disclaimer">Mainnet rules follow Dogecoin Core (no protocol forks). DogeGo Core is separate code with native Go storage. Optional self-cert via the Docs tab (Features section) / dogego cert live-soak.</p>
     </div>
   </footer>

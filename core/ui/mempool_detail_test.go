@@ -287,7 +287,7 @@ func TestMempoolDashboardScriptShowsMonitorColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(index)
-	for _, want := range []string{"Fee rate", "In mempool", "mp-fullrbf", "mp-expiry", "mp-total-fee", "mp-miner-floor", "mp-nonstandard", "app.js?v=dbxpin1", "mp-kpi-row", "data-mp-sort=\"feerate\""} {
+	for _, want := range []string{"Fee rate", "In mempool", "mp-fullrbf", "mp-expiry", "mp-total-fee", "mp-miner-floor", "mp-nonstandard", "app.js?v=regtest2", "mp-kpi-row", "data-mp-sort=\"feerate\""} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html missing %q", want)
 		}

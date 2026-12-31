@@ -177,7 +177,7 @@ func mineLegacyBlockToAddress(j *store.HeaderJournal, raw *store.RawBlockStore, 
 		}
 		binary.LittleEndian.PutUint32(h80[76:80], nonce)
 		ph := pow.ScryptHashLE(h80[:])
-		if pow.CheckProofOfWorkLE(ph, bits, consensus.PowLimitHex) == nil {
+		if pow.CheckProofOfWorkLE(ph, bits, consensus.PowLimitHexForParams(p)) == nil {
 			found = true
 			break
 		}

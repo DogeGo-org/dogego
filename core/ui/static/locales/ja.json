@@ -514,7 +514,7 @@
     },
     "network": {
       "label": "ネットワーク",
-      "help": "mainnet = 本番 Dogecoin。testnet = リブートテストネット。Mainnet + testnet はこのデータフォルダで両方のノードを動かします（localhost:2013 と localhost:2014）。反映するには再起動します。"
+      "help": "mainnet = 本番 Dogecoin。testnet = リブートテストネット。regtest = コイン価値のないローカル開発チェーン。Mainnet + testnet はこのデータフォルダで両方のノードを動かします（localhost:2013 と localhost:2014）。反映するには再起動します。"
     },
     "nodeMode": {
       "label": "ノードモード",
@@ -963,11 +963,15 @@
       },
       "testnet": {
         "title": "テストネット",
-        "sub": "このリポジトリのリブートテストネット"
+        "sub": "公開の練習チェーン。コインに価値はありません。"
       },
       "both": {
         "title": "メインネット + テストネット",
         "sub": "両方のノードを同時に動かす"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "ローカル開発チェーン。即時ブロック。この PC 内に留まる。"
       }
     },
     "networkWizard": {
@@ -978,6 +982,10 @@
       "testnet": {
         "title": "テストネット",
         "sub": "安全なサンドボックス - 初回は推奨"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "ローカル開発チェーン。即時ブロック。公開ピアなし。"
       }
     },
     "mode": {
@@ -2024,7 +2032,7 @@
     },
     "network": {
       "label": "ネットワーク",
-      "help": "mainnet は本番 Dogecoin。testnet はこのリポジトリの reboot テストチェーンです。"
+      "help": "mainnet は本番 Dogecoin。testnet はリブートテストチェーン。regtest はローカル開発チェーン。コインに価値はありません。"
     },
     "chainDisk": {
       "label": "チェーンディスク",

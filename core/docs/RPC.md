@@ -48,7 +48,7 @@ Each subsection will grow **copy-paste examples** (ROADMAP Phase 12). Today: met
 |----------|---------|--------------|
 | Template | `getblocktemplate`, `submitblock`, `createauxblock`, `getauxblock` | AuxPoW era on mainnet. Packages below 0.01 DOGE/kB stay out, unless a child pays enough for the package. Coinbase fees are the fees the txs actually pay |
 | Estimates | `estimatesmartfee`, `estimatefee`, `estimaterawfee` | Heuristic / confirm-stats - not full Core estimator |
-| Local mine | `generate`, `generatetoaddress` | Testnet / regtest-style local blocks |
+| Local mine | `generate`, `generatetoaddress` | Reboot testnet and regtest local blocks. On regtest, AuxPoW starts at height 20 (`createauxblock`). |
 
 ### Raw transactions & PSBT
 

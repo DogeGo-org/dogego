@@ -59,35 +59,32 @@ type BIP9Deployment struct {
 
 // BIP9Params groups deployments and activation thresholds for a network.
 type BIP9Params struct {
-	Period    int
-	Threshold int
+	Period      int
+	Threshold   int
 	Deployments []BIP9Deployment
 }
 
 // BIP9ParamsForNetwork returns Core-equivalent BIP9 parameters.
 func BIP9ParamsForNetwork(net chain.Network) BIP9Params {
-	switch net {
-	case chain.MainnetDogecoin:
-		return BIP9Params{
-			Period:    10080,
-			Threshold: 9576,
-			Deployments: []BIP9Deployment{
-				{Name: "csv", Bit: 0, StartTime: 1462060800, Timeout: 1493596800, GBTForce: true},
-				{Name: "segwit", Bit: 1, StartTime: 1479168000, Timeout: 0, GBTForce: true},
-			},
-		}
-	case chain.RebootTestnet:
-		return BIP9Params{
-			Period:    10080,
-			Threshold: 2880,
-			Deployments: []BIP9Deployment{
-				{Name: "csv", Bit: 0, StartTime: 1456790400, Timeout: 1493596800, GBTForce: true},
-				{Name: "segwit", Bit: 1, StartTime: 1462060800, Timeout: 0, GBTForce: true},
-			},
-		}
-	default:
+	spec, ok := chain.SpecFor(net)
+	if !ok {
 		return BIP9Params{Period: 10080, Threshold: 9576}
 	}
+	period := spec.BIP9Period
+	if period <= 0 {
+		period = 10080
+	}
+	threshold := spec.BIP9Threshold
+	if threshold <= 0 {
+		threshold = 9576
+	}
+	deps := make([]BIP9Deployment, 0, len(spec.BIP9Deployments))
+	for _, d := range spec.BIP9Deployments {
+		deps = append(deps, BIP9Deployment{
+			Name: d.Name, Bit: d.Bit, StartTime: d.StartTime, Timeout: d.Timeout, GBTForce: d.GBTForce,
+		})
+	}
+	return BIP9Params{Period: period, Threshold: threshold, Deployments: deps}
 }
 
 // BIP9Result is the evaluated deployment at a chain tip.

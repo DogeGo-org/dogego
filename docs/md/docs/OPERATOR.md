@@ -8,7 +8,7 @@ Per network under your datadir:
 
 | Path | Purpose |
 |------|---------|
-| `mainnet/` or `testnet/` | Chain-specific data |
+| `mainnet/`, `testnet/`, or `regtest/` | Chain-specific data |
 | `headers/` + `headers_sync.json` | Header journal (segment layout: `headers/seg/*.bin`, `headers/manifest.json`; legacy `headers.bin` migrates on open) |
 | `headers_aux.bin` | AuxPoW sidecar (when used) |
 | `rawblocks/` | Downloaded block payloads |
@@ -148,6 +148,18 @@ location / {
     proxy_set_header Authorization $http_authorization;
 }
 ```
+
+## Regtest (local development)
+
+Use **regtest** when you want a private chain on this PC: wallet tests, RPC scripts, and instant blocks. It is Dogecoin Core 1.14.9 `CRegTestParams`. Coins have no value. The node does not join mainnet or reboot testnet.
+
+| Topic | Guidance |
+|--------|----------|
+| Start | Wizard profile **Local regtest**, or `"network": "regtest"`, or `dogego node -network regtest`. |
+| Folders and ports | Datadir `regtest/`. P2P **18444** on **127.0.0.1** only. JSON-RPC **18332**. |
+| Peers | No DNS seeds and no fixed seeds. Optional second local node: `"addnode": ["127.0.0.1:18444"]`. |
+| Mining | Console `generate` / `generatetoaddress`. Background `mine` stays opt-in. After height 20, use `createauxblock` (Core AuxPoW). |
+| Safety | P2P and JSON-RPC stay on loopback. Public peers, DNS seeds, DGR, and UPnP are refused. Do not send real DOGE here. See [CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md). |
 
 ## Reboot testnet (first node / small network)
 
@@ -470,7 +482,7 @@ Nothing installs until you click. There is no silent background Setup run on det
 
 Use **Settings → Services → Restart node** for config-only restarts without upgrading.
 
-**Publishing releases:** push a tag `v*` (for example `v0.1.4-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
+**Publishing releases:** push a tag `v*` (for example `v0.1.5-beta`). GitHub Actions **`.github/workflows/release.yml`** builds installers, packages, raw binaries, and `.sha256` files (see [PACKAGING.md](PACKAGING.md)).
 
 After any upgrade, hard-refresh the browser (**Ctrl+Shift+R**) so the dashboard loads new static assets.
 

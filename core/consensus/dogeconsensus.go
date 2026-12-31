@@ -10,7 +10,7 @@ import (
 )
 
 // PowLimitHex is Dogecoin main/test pow limit (same ~uint256(0)>>20).
-const PowLimitHex = "00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+const PowLimitHex = chain.DogePowLimitHex
 
 // DogeConsensus is the effective consensus rule set at a given height.
 type DogeConsensus struct {
@@ -31,6 +31,10 @@ type DogeConsensus struct {
 	CSVHeight int
 	// CoinbaseMaturity is blocks before coinbase outputs may be spent (Core nCoinbaseMaturity).
 	CoinbaseMaturity int
+	// PowLimitHex is the proof-of-work ceiling for this chain (MSB-first hex).
+	PowLimitHex string
+	// PowNoRetargeting keeps the previous block nBits (Core fPowNoRetargeting).
+	PowNoRetargeting bool
 }
 
 // DifficultyAdjustmentBlocks returns nPowTargetTimespan / nPowTargetSpacing (Core retarget interval).
@@ -45,82 +49,59 @@ func (dc DogeConsensus) DifficultyAdjustmentBlocks() int64 {
 	return n
 }
 
+// PowLimit returns the chain ceiling, falling back to the Dogecoin main/test limit.
+func (dc DogeConsensus) PowLimit() string {
+	if dc.PowLimitHex != "" {
+		return dc.PowLimitHex
+	}
+	return PowLimitHex
+}
+
 // AuxpowActivationHeight is the first block height that must be merge-mined (auxpow), not legacy scrypt.
 func AuxpowActivationHeight(net chain.Network) int64 {
-	switch net {
-	case chain.MainnetDogecoin:
-		return 371337
-	case chain.RebootTestnet:
-		return 158100
-	default:
-		return 0
+	if spec, ok := chain.SpecFor(net); ok {
+		return spec.AuxpowActivationHeight
 	}
+	return 0
 }
 
 // LookupConsensus returns Dogecoin Core-equivalent parameters for height.
 func LookupConsensus(net chain.Network, height int64) DogeConsensus {
-	switch net {
-	case chain.MainnetDogecoin:
-		switch {
-		case height >= 371337:
-			return DogeConsensus{
-				Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60,
-				Digishield: true, PowAllowMinDifficultyBlocks: false,
-				PowAllowDigishieldMinDifficultyBlocks: false, EnforceStrictMinDifficulty: false,
-				AllowLegacyBlocks: false, AuxpowChainID: 0x0062, StrictChainID: true,
-				BIP34Height: 1034383, BIP65Height: 3464751, BIP66Height: 1034383, CSVHeight: 419328,
-				CoinbaseMaturity: 240,
-			}
-		case height >= 145000:
-			return DogeConsensus{
-				Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60,
-				Digishield: true, PowAllowMinDifficultyBlocks: false,
-				PowAllowDigishieldMinDifficultyBlocks: false, EnforceStrictMinDifficulty: false,
-				AllowLegacyBlocks: true, AuxpowChainID: 0x0062, StrictChainID: true,
-				BIP34Height: 1034383, BIP65Height: 3464751, BIP66Height: 1034383, CSVHeight: 419328,
-				CoinbaseMaturity: 240,
-			}
-		default:
-			return DogeConsensus{
-				Height: height, PowTargetSpacing: 60, PowTargetTimespan: 4 * 60 * 60,
-				Digishield: false, PowAllowMinDifficultyBlocks: false,
-				PowAllowDigishieldMinDifficultyBlocks: false, EnforceStrictMinDifficulty: false,
-				AllowLegacyBlocks: true, AuxpowChainID: 0x0062, StrictChainID: true,
-				BIP34Height: 1034383, BIP65Height: 3464751, BIP66Height: 1034383, CSVHeight: 419328,
-				CoinbaseMaturity: 30,
-			}
-		}
-	case chain.RebootTestnet:
-		if height == 0 {
-			return DogeConsensus{
-				Height: height, PowTargetSpacing: 60, PowTargetTimespan: 4 * 60 * 60,
-				Digishield: false, PowAllowMinDifficultyBlocks: true,
-				PowAllowDigishieldMinDifficultyBlocks: false, EnforceStrictMinDifficulty: false,
-				AllowLegacyBlocks: true, AuxpowChainID: 0x0062, StrictChainID: false,
-				BIP34Height: 708658, BIP65Height: 1854705, BIP66Height: 708658, CSVHeight: 708658,
-				CoinbaseMaturity: 30,
-			}
-		}
-		if height < 158100 {
-			// Digishield + tail subsidy from block 1; PR #3967 strict min-diff from genesis; legacy scrypt for solo miners.
-			return DogeConsensus{
-				Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60,
-				Digishield: true, PowAllowMinDifficultyBlocks: false,
-				PowAllowDigishieldMinDifficultyBlocks: true, EnforceStrictMinDifficulty: true,
-				AllowLegacyBlocks: true, AuxpowChainID: 0x0062, StrictChainID: false,
-				BIP34Height: 708658, BIP65Height: 1854705, BIP66Height: 708658, CSVHeight: 708658,
-				CoinbaseMaturity: 240,
-			}
-		}
-		return DogeConsensus{
-			Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60,
-			Digishield: true, PowAllowMinDifficultyBlocks: false,
-			PowAllowDigishieldMinDifficultyBlocks: true, EnforceStrictMinDifficulty: true,
-			AllowLegacyBlocks: false, AuxpowChainID: 0x0062, StrictChainID: false,
-			BIP34Height: 708658, BIP65Height: 1854705, BIP66Height: 708658, CSVHeight: 708658,
-			CoinbaseMaturity: 240,
-		}
-	default:
-		return DogeConsensus{Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60, AllowLegacyBlocks: true, AuxpowChainID: 0x0062}
+	spec, ok := chain.SpecFor(net)
+	if !ok {
+		return DogeConsensus{Height: height, PowTargetSpacing: 60, PowTargetTimespan: 60, AllowLegacyBlocks: true, AuxpowChainID: 0x0062, PowLimitHex: PowLimitHex}
 	}
+	era := spec.EraAt(height)
+	return DogeConsensus{
+		Height:                                height,
+		PowTargetSpacing:                      era.PowTargetSpacing,
+		PowTargetTimespan:                     era.PowTargetTimespan,
+		Digishield:                            era.Digishield,
+		PowAllowMinDifficultyBlocks:           era.PowAllowMinDifficultyBlocks,
+		PowAllowDigishieldMinDifficultyBlocks: era.PowAllowDigishieldMinDifficultyBlocks,
+		EnforceStrictMinDifficulty:            era.EnforceStrictMinDifficulty,
+		AllowLegacyBlocks:                     era.AllowLegacyBlocks,
+		AuxpowChainID:                         era.AuxpowChainID,
+		StrictChainID:                         era.StrictChainID,
+		BIP34Height:                           era.BIP34Height,
+		BIP65Height:                           era.BIP65Height,
+		BIP66Height:                           era.BIP66Height,
+		CSVHeight:                             era.CSVHeight,
+		CoinbaseMaturity:                      era.CoinbaseMaturity,
+		PowLimitHex:                           spec.Params.PowLimitHex,
+		PowNoRetargeting:                      spec.PowNoRetargeting,
+	}
+}
+
+// PowLimitHexForNet returns the proof-of-work ceiling for net.
+func PowLimitHexForNet(net chain.Network) string {
+	return chain.PowLimitHexFor(net)
+}
+
+// PowLimitHexForParams returns the proof-of-work ceiling for bundled params.
+func PowLimitHexForParams(p chain.Params) string {
+	if p.PowLimitHex != "" {
+		return p.PowLimitHex
+	}
+	return PowLimitHexForNet(p.Net)
 }

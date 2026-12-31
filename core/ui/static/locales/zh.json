@@ -514,7 +514,7 @@
     },
     "network": {
       "label": "网络",
-      "help": "mainnet = 正式 Dogecoin。testnet = 重启测试网。Mainnet + testnet 会在这个数据文件夹里同时跑两个节点（localhost:2013 和 localhost:2014）。重启后生效。"
+      "help": "mainnet = 正式 Dogecoin。testnet = 重启测试网。regtest = 无币值的本地开发链。Mainnet + testnet 会在这个数据文件夹里同时跑两个节点（localhost:2013 和 localhost:2014）。重启后生效。"
     },
     "nodeMode": {
       "label": "节点模式",
@@ -963,11 +963,15 @@
       },
       "testnet": {
         "title": "测试网",
-        "sub": "本仓库中的重启测试网"
+        "sub": "公开练习链。币没有价值。"
       },
       "both": {
         "title": "主网 + 测试网",
         "sub": "两个节点一起运行"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "本地开发链。即时出块。仅在本机。"
       }
     },
     "networkWizard": {
@@ -978,6 +982,10 @@
       "testnet": {
         "title": "测试网",
         "sub": "安全沙盒 - 建议首次使用"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "本地开发链。即时出块。无公共节点。"
       }
     },
     "mode": {
@@ -2024,7 +2032,7 @@
     },
     "network": {
       "label": "网络",
-      "help": "mainnet 为正式 Dogecoin。testnet 为本仓库中的 reboot 测试链。"
+      "help": "mainnet 为正式 Dogecoin。testnet 为重启测试链。regtest 为本地开发链。币没有价值。"
     },
     "chainDisk": {
       "label": "链磁盘",

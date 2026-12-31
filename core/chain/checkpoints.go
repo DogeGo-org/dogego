@@ -45,14 +45,11 @@ var RebootTestnetHeaderCheckpoints = []HeaderCheckpoint{
 
 // HeaderCheckpointsFor returns Core checkpoint heights for a network (nil if none).
 func HeaderCheckpointsFor(net Network) []HeaderCheckpoint {
-	switch net {
-	case MainnetDogecoin:
-		return MainnetHeaderCheckpoints
-	case RebootTestnet:
-		return RebootTestnetHeaderCheckpoints
-	default:
+	spec, ok := SpecFor(net)
+	if !ok {
 		return nil
 	}
+	return spec.Checkpoints
 }
 
 // CheckpointHashAt returns the expected block hash at height when defined in Core checkpoints.

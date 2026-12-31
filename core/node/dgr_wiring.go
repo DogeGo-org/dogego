@@ -47,7 +47,7 @@ func bootDGR(
 	confFile *config.File,
 	onOperatorAdvertise func(operator bool),
 ) *dgr.Manager {
-	if !cfg.DogeGoRelayCGNAT.Enabled {
+	if !cfg.DogeGoRelayCGNAT.Enabled || chain.LocalOnly(cfg.Network) {
 		return nil
 	}
 	hooks := &dgr.P2PHooks{Magic: p.Magic}

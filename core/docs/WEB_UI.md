@@ -48,6 +48,7 @@ See [SECURITY.md](SECURITY.md#local-https-optional) and [OPERATOR.md](OPERATOR.m
 5. **Do not open browser automatically** is unchecked by default on desktop so manual `dogego node` starts open the dashboard; the setup wizard still navigates in the same tab after **Save & start node** (no extra window). **System tray** is checked by default on desktop installs.
 6. **P2P identity (Network step):** optional **user-agent comment** plus an optional **tip address** published in the wire user-agent (visible to every peer). You can generate a **dedicated DogeGo HD tip key** at `m/44'/3'/0'/2/0` (separate from Receive) or paste your own address. A **wire user-agent preview** updates as you type (setup wizard and Settings).
 7. **Reboot testnet founders:** on **Finish** (testnet + full node), the wizard runs **founder preflight** (`POST /api/setup/founder-preflight`) - same checks as `dogego cert founder`.
+7b. **Development networks:** **Try testnet** is the public practice chain (coins have no value). **Local regtest** is a private chain on this PC for development. The Data step explains the choice. Custom chains compiled into the binary appear as extra network cards.
 8. **Start at sign-in:** when enabled, `POST /api/setup` / Settings save always writes config first, then registers OS login autostart without requiring a privileged install:
    - **Windows:** Task Scheduler (`ONLOGON`), falling back to the current-user **HKCU Run** key if access is denied.
    - **Linux:** `systemctl --user` unit, falling back to an XDG `~/.config/autostart/*.desktop` entry.

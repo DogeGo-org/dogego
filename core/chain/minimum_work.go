@@ -7,7 +7,6 @@ package chain
 
 import (
 	"math/big"
-	"strings"
 )
 
 // minimumChainWorkHex is Core consensus.nMinimumChainWork (display hex, big-endian uint256).
@@ -25,34 +24,35 @@ func init() {
 
 // MinimumChainWork returns Core nMinimumChainWork for the network (nil if none / zero).
 func MinimumChainWork(net Network) *big.Int {
-	switch net {
-	case MainnetDogecoin:
-		if mainnetMinimumChainWork == nil {
-			return nil
-		}
-		return new(big.Int).Set(mainnetMinimumChainWork)
-	default:
+	hex := MinimumChainWorkHex(net)
+	if hex == "" {
 		return nil
 	}
+	if net == MainnetDogecoin && mainnetMinimumChainWork != nil {
+		return new(big.Int).Set(mainnetMinimumChainWork)
+	}
+	w, ok := new(big.Int).SetString(hex, 16)
+	if !ok {
+		return nil
+	}
+	return w
 }
 
 // MinimumChainWorkHex returns the Core minimum chain work as lowercase hex (empty if none).
 func MinimumChainWorkHex(net Network) string {
-	switch net {
-	case MainnetDogecoin:
-		return mainnetMinimumChainWorkHex
-	default:
+	spec, ok := SpecFor(net)
+	if !ok {
 		return ""
 	}
+	return spec.MinimumChainWorkHex
 }
 
 // MinimumChainWorkForRPCChain maps RPC chain name (main / test / regtest) to minimum work.
 func MinimumChainWorkForRPCChain(chainName string) (*big.Int, bool) {
-	switch strings.ToLower(strings.TrimSpace(chainName)) {
-	case "main", "mainnet":
-		w := MinimumChainWork(MainnetDogecoin)
-		return w, w != nil
-	default:
+	spec, ok := SpecByName(chainName)
+	if !ok {
 		return nil, false
 	}
+	w := MinimumChainWork(spec.Net)
+	return w, w != nil
 }

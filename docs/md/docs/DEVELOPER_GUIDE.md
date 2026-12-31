@@ -39,7 +39,7 @@ core/
 └── dogedata/            Default datadir (gitignored; created at runtime)
 ```
 
-Parent repo **[Dogecoin Core](https://github.com/dogecoin/dogecoin)** (C++) is the **normative spec** for consensus and chain params. DogeGo lives in **[github.com/dogego-org/dogego](https://github.com/dogego-org/dogego)**. Chain params are mirrored in Go under `chain/` and `consensus/` (see [CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md)).
+Parent repo **[Dogecoin Core](https://github.com/dogecoin/dogecoin)** (C++) is the **normative spec** for consensus and chain params. DogeGo lives in **[github.com/dogego-org/dogego](https://github.com/dogego-org/dogego)**. Chain params live in the `chain/` registry (see [CHAIN_PARAMETERS.md](CHAIN_PARAMETERS.md)). Local development uses **regtest**. A new Layer 1 or testnet is a new compiled `chain.Spec`. A Layer 2 overlay stays an extension.
 
 ---
 

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preload" href="/app.css?v=mpui2" as="style" />
-  <link rel="preload" href="/app.js?v=dbxpin1" as="script" />
+  <link rel="preload" href="/app.js?v=regtest2" as="script" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- display=block: never paint the ligature names ("search", "close") while the icon font loads. -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block" rel="stylesheet" />
@@ -2617,11 +2617,13 @@
                 <select id="st-network" class="select-sr-only" aria-hidden="true" tabindex="-1">
                   <option value="mainnet">mainnet</option>
                   <option value="testnet">testnet</option>
+                  <option value="regtest">regtest</option>
                   <option value="both">both</option>
                 </select>
-                <div class="choice-cards choice-cards-inline" data-target="st-network" role="listbox" aria-label="Network">
+                <div class="choice-cards choice-cards-inline" data-target="st-network" role="listbox" aria-label="Network" id="st-network-cards">
                   <button type="button" class="choice-card" data-value="mainnet" data-i18n-card="choices.network.mainnet" role="option"><strong>Mainnet</strong><span>Production Dogecoin chain</span></button>
-                  <button type="button" class="choice-card" data-value="testnet" data-i18n-card="choices.network.testnet" role="option"><strong>Testnet</strong><span>Reboot testnet in this repo</span></button>
+                  <button type="button" class="choice-card" data-value="testnet" data-i18n-card="choices.network.testnet" role="option"><strong>Testnet</strong><span>Public practice chain. Coins have no value.</span></button>
+                  <button type="button" class="choice-card" data-value="regtest" data-i18n-card="choices.network.regtest" role="option"><strong>Regtest</strong><span>Local development chain. Instant blocks. Stays on this PC.</span></button>
                   <button type="button" class="choice-card" data-value="both" data-i18n-card="choices.network.both" role="option"><strong>Mainnet + testnet</strong><span>Run both nodes together</span></button>
                 </div>
                 <p class="field-hint" id="st-network-dual-hint" data-i18n="settings.networkBothHint">Run one network, or both. Both starts a second node in this same data folder: mainnet on localhost:2013 and testnet on localhost:2014. Each chain keeps its own folder. Restart to apply.</p>
@@ -3775,4 +3777,4 @@
   <script defer src="/wallet_tools.js?v=report2"></script>
   <script defer src="/section-help.js?v=sectionhelp2"></script>
   <script defer src="/settings_lists.js?v=lists1"></script>
-  <script defer src="/app.js?v=dbxpin1"></script>
+  <script defer src="/app.js?v=regtest2"></script>

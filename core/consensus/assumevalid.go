@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"dogego/chain"
 	"dogego/pow"
 )
 
@@ -19,27 +20,26 @@ const AssumeValidTipWindow int64 = 20160
 
 // DefaultAssumeValidHex returns Core chainparams defaultAssumeValid for the network ("" = verify all).
 func DefaultAssumeValidHex(network string) string {
-	switch strings.ToLower(strings.TrimSpace(network)) {
-	case "mainnet", "":
-		// Dogecoin Core 1.14.9 defaultAssumeValid is height 5,050,000.
-		// DogeGo shipped in 2026, so a new node skips script checks through
-		// height 6,205,500 (block time 2026-05-13 23:58:06 UTC).
-		return "7e14298a8eb27f7ab35b5c2855efe329a4e11f5b5b5f07b27fda656781b26537"
-	case "testnet":
-		return ""
-	default:
-		return ""
+	name := strings.ToLower(strings.TrimSpace(network))
+	if name == "" {
+		name = "mainnet"
 	}
+	if spec, ok := chain.SpecByName(name); ok {
+		return spec.AssumeValidHex
+	}
+	return ""
 }
 
 // DefaultAssumeValidHeight returns the chain height of DefaultAssumeValidHex when known (0 = none).
 func DefaultAssumeValidHeight(network string) int64 {
-	switch strings.ToLower(strings.TrimSpace(network)) {
-	case "mainnet", "":
-		return 6_205_500
-	default:
-		return 0
+	name := strings.ToLower(strings.TrimSpace(network))
+	if name == "" {
+		name = "mainnet"
 	}
+	if spec, ok := chain.SpecByName(name); ok {
+		return spec.AssumeValidHeight
+	}
+	return 0
 }
 
 // AssumeValidHeightForHash returns the known height for a default assumevalid hash (0 = unknown).

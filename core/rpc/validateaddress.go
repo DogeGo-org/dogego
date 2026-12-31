@@ -16,14 +16,11 @@ import (
 )
 
 func networkFromRPCChainName(chainName string) (chain.Network, error) {
-	switch strings.ToLower(strings.TrimSpace(chainName)) {
-	case "test", "testnet": // "test" matches JSON-RPC tests that use chain name "test"
-		return chain.RebootTestnet, nil
-	case "main", "mainnet":
-		return chain.MainnetDogecoin, nil
-	default:
+	net, err := chain.ParseNetwork(chainName)
+	if err != nil {
 		return 0, fmt.Errorf("unknown chain %q", chainName)
 	}
+	return net, nil
 }
 
 func invalidAddressResult() map[string]interface{} {
@@ -90,11 +87,11 @@ func validateAddressResult(chainName string, paths *DataPaths, addr string, p ch
 		}
 		isScript := len(redeemScript) > 0
 		out := map[string]interface{}{
-			"isvalid":     true,
-			"address":     addr,
-			"ismine":      ismine,
-			"iswatchonly": iswatch,
-			"scriptPubKey": spk,
+			"isvalid":         true,
+			"address":         addr,
+			"ismine":          ismine,
+			"iswatchonly":     iswatch,
+			"scriptPubKey":    spk,
 			"isscript":        isScript,
 			"iswitness":       false,
 			"witness_version": nil,

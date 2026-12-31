@@ -5,18 +5,25 @@
 
 package chain
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
-// ParseNetwork maps CLI strings to a Network id.
+// ParseNetwork maps CLI, config, and RPC strings to a Network id.
 func ParseNetwork(s string) (Network, error) {
-	switch s {
-	case "testnet":
-		return RebootTestnet, nil
-	case "reboottestnet":
-		return RebootTestnet, nil
-	case "mainnet", "main":
-		return MainnetDogecoin, nil
-	default:
-		return 0, fmt.Errorf("unknown network %q (use testnet|mainnet)", s)
+	spec, ok := SpecByName(s)
+	if !ok {
+		return 0, fmt.Errorf("unknown network %q (use %s)", s, strings.Join(knownNetworkNames(), "|"))
 	}
+	return spec.Net, nil
+}
+
+func knownNetworkNames() []string {
+	specs := ListSpecs()
+	out := make([]string, 0, len(specs))
+	for _, spec := range specs {
+		out = append(out, spec.ID)
+	}
+	return out
 }

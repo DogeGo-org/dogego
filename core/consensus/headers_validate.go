@@ -39,14 +39,10 @@ func isAuxpowVersionU(verLE uint32) bool {
 }
 
 func networkLabel(net chain.Network) string {
-	switch net {
-	case chain.MainnetDogecoin:
-		return "mainnet"
-	case chain.RebootTestnet:
-		return "testnet"
-	default:
-		return fmt.Sprintf("network(%d)", int(net))
+	if id := chain.NetworkID(net); id != "" {
+		return id
 	}
+	return fmt.Sprintf("network(%d)", int(net))
 }
 
 // ValidateHeaders performs Core-like checks for a batch of decoded P2P headers (prev hash, difficulty, auxpow, PoW).
@@ -130,7 +126,7 @@ func validateHeadersFrom(j *store.HeaderJournal, p chain.Params, decoded []wire.
 			bits := binary.LittleEndian.Uint32(h80[72:76])
 			if !p.RelaxedPoW {
 				ph := pow.ScryptHashLE(h80)
-				if err := pow.CheckProofOfWorkLE(ph, bits, PowLimitHex); err != nil {
+				if err := pow.CheckProofOfWorkLE(ph, bits, PowLimitHexForParams(p)); err != nil {
 					return fmt.Errorf("header %d pow: %w", i, err)
 				}
 			}
@@ -306,7 +302,7 @@ func checkAuxPow(child80 []byte, a *wire.AuxPow, dc DogeConsensus) error {
 	}
 	// Core CheckAuxPowProofOfWork: parent scrypt hash must meet the child header nBits target.
 	parentPow := pow.ScryptHashLE(a.ParentHeader80[:])
-	if err := pow.CheckProofOfWorkLE(parentPow, childBits, PowLimitHex); err != nil {
+	if err := pow.CheckProofOfWorkLE(parentPow, childBits, dc.PowLimit()); err != nil {
 		return fmt.Errorf("aux parent pow: %w", err)
 	}
 	return nil

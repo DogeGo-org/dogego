@@ -514,7 +514,7 @@
     },
     "network": {
       "label": "Rede",
-      "help": "mainnet = Dogecoin real. testnet = testnet reboot. Mainnet + testnet corre os dois nós nesta pasta (localhost:2013 e localhost:2014). Reinicie para aplicar."
+      "help": "mainnet = Dogecoin real. testnet = testnet reboot. regtest = cadeia de desenvolvimento local sem valor. Mainnet + testnet corre os dois nós nesta pasta (localhost:2013 e localhost:2014). Reinicie para aplicar."
     },
     "nodeMode": {
       "label": "Modo do nó",
@@ -963,11 +963,15 @@
       },
       "testnet": {
         "title": "Testnet",
-        "sub": "Testnet reboot neste repositório"
+        "sub": "Cadeia pública de prática. As moedas não têm valor."
       },
       "both": {
         "title": "Mainnet + testnet",
         "sub": "Correr os dois nós"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Cadeia de desenvolvimento local. Blocos instantâneos. Fica neste PC."
       }
     },
     "networkWizard": {
@@ -978,6 +982,10 @@
       "testnet": {
         "title": "Testnet",
         "sub": "Ambiente seguro - recomendado para começar"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Cadeia de desenvolvimento local. Blocos instantâneos. Sem pares públicos."
       }
     },
     "mode": {
@@ -2024,7 +2032,7 @@
     },
     "network": {
       "label": "Rede",
-      "help": "mainnet é o Dogecoin de produção. testnet é a cadeia de teste reboot neste repositório."
+      "help": "mainnet é o Dogecoin de produção. testnet é a cadeia de teste reboot. regtest é uma cadeia de desenvolvimento local. As moedas não têm valor."
     },
     "chainDisk": {
       "label": "Disco da cadeia",

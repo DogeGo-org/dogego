@@ -379,7 +379,7 @@
   }
 
   /** Matches core/version/version.go defaults when no GitHub release exists. */
-  var SITE_CLIENT_VERSION = "0.1.4";
+  var SITE_CLIENT_VERSION = "0.1.5";
   var SITE_CORE_BASE = "1.14.9";
   var SITE_CHANNEL = "beta";
 
@@ -392,11 +392,15 @@
   }
 
   function updateVersionDisplay(rel) {
-    var display = formatDisplayVersion(rel && rel.tag ? rel.tag : null);
+    var relVer = rel && rel.version ? String(rel.version) : "";
+    var useSite = !relVer || semverCompare(SITE_CLIENT_VERSION, relVer) > 0;
+    var display = useSite
+      ? (SITE_CLIENT_VERSION + "-" + SITE_CHANNEL + " (" + SITE_CORE_BASE + ")")
+      : formatDisplayVersion(rel && rel.tag ? rel.tag : null);
     var topbar = document.getElementById("topbar-version");
     if (topbar) {
       topbar.textContent = display;
-      topbar.title = rel && rel.tag
+      topbar.title = !useSite && rel && rel.tag
         ? (rel.prerelease ? "Latest pre-release on GitHub" : "Latest release on GitHub")
         : "DogeGo version";
     }

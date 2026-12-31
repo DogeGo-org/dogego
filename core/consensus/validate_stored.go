@@ -119,7 +119,7 @@ func ValidateStoredHeaders(j *store.HeaderJournal, aux *store.HeaderAuxJournal, 
 		} else {
 			if !p.RelaxedPoW {
 				ph := pow.ScryptHashLE(h80)
-				if err := pow.CheckProofOfWorkLE(ph, gotBits, PowLimitHex); err != nil {
+				if err := pow.CheckProofOfWorkLE(ph, gotBits, PowLimitHexForParams(p)); err != nil {
 					return fmt.Errorf("height %d pow: %w", h, err)
 				}
 			}

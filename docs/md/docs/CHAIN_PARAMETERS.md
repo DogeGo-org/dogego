@@ -1,8 +1,8 @@
 # Chain parameters & networks
 
-Where Dogecoin **mainnet**, **reboot testnet**, P2P peers, DNS seeders, genesis, checkpoints, and consensus height rules live in DogeGo - and how that compares to Dogecoin Core.
+Where Dogecoin **mainnet**, **reboot testnet**, **regtest**, P2P peers, DNS seeders, genesis, checkpoints, and consensus height rules live in DogeGo, and how that compares to Dogecoin Core.
 
-**Short answer:** parameters are **not** in a single file today. They are **mostly under `chain/`**, with consensus eras, assume-valid defaults, and operator overrides in other packages. The main lookup for wire/P2P/genesis is **`chain.ParamsFor()`**.
+**Short answer:** every compiled chain is a `chain.Spec` in the registry (`chain/spec.go`, `chain/networks.go`). The main lookup for wire/P2P/genesis is **`chain.ParamsFor()`**. Consensus eras, subsidy, BIP9, checkpoints, and assume-valid defaults are fields on that same spec.
 
 Core’s canonical spec is **`../src/chainparams.cpp`** (parent repo). When you change chain identity, keep DogeGo and Core in sync or document an intentional fork.
 
@@ -12,14 +12,28 @@ Core’s canonical spec is **`../src/chainparams.cpp`** (parent repo). When you 
 
 | Config / CLI `network` | `chain.Network` constant | Core equivalent | Datadir subfolder |
 |------------------------|--------------------------|---------------|-------------------|
-| `mainnet` | `MainnetDogecoin` | `CMainParams` | `mainnet/` |
-| `testnet`, `reboottestnet` | `RebootTestnet` | `CTestNetParams` (rebooted) | `testnet/` |
+| `mainnet`, `main` | `MainnetDogecoin` | `CMainParams` | `mainnet/` |
+| `testnet`, `reboottestnet`, `test` | `RebootTestnet` | `CTestNetParams` (rebooted) | `testnet/` |
+| `regtest` | `Regtest` | `CRegTestParams` (Core 1.14.9) | `regtest/` |
 
-Parsing: `chain/network.go` (`ParseNetwork`).
+Parsing: `chain/network.go` (`ParseNetwork`) looks up the registry, including any extra chain compiled into this binary.
 
-**Not implemented:** legacy testnet3, regtest (`CRegTestParams`).
+**Not implemented:** legacy testnet3.
 
 Default when unset: **`testnet`** (`config/merge.go`, `config/validate.go`, CLI).
+
+### Use regtest for local development
+
+Regtest is a private chain on this computer. Coins have no value. It does not use Dogecoin mainnet or reboot testnet magic, ports, or address prefixes.
+
+1. Setup wizard: pick **Local regtest**, or set `"network": "regtest"`.
+2. CLI: `dogego node -datadir DIR -network regtest`.
+3. Defaults: P2P `127.0.0.1:18444`, JSON-RPC `127.0.0.1:18332`, datadir `regtest/`. No DNS seeds. P2P listens on loopback only. Outbound peers must be loopback. DGR and UPnP stay off.
+4. Mine with Console `generate 101` or `generatetoaddress`. Coinbases mature after 60 blocks.
+5. From height 20, Core rules require AuxPoW. Use `createauxblock` / `getauxblock` after that, same as Core 1.14.9.
+6. `setmocktime` is available for time-based tests.
+
+Do not send real DOGE to regtest addresses (`m` / `n` prefixes, same as Core 1.14.9).
 
 ---
 
@@ -45,16 +59,17 @@ Default when unset: **`testnet`** (`config/merge.go`, `config/validate.go`, CLI)
 
 ### Quick reference values
 
-| | Mainnet | Reboot testnet |
-|---|---------|----------------|
-| P2P magic | `c0 c0 c0 c0` | `fd d4 dc e1` |
-| P2P port (default; override with `"port"`) | **22556** | **44556** |
-| DNS seeds | **`seed.dogego.org`** and **`seed.thedogego.org`** (queried first), then `seed.multidoge.org`, `seed2.multidoge.org`, `seed.dogecoin.org` | **`tseed.dogego.org`** (default, queried first; Core ships none for this chain) |
-| Fixed seeds | `mainnet_seeds.go` (~250+) | `testnet_seeds.go` (33) |
-| Genesis block hash | `1a91e3dace36…` | `d5d619f8be02…` |
-| P2PKH prefix | `D` (0x1e) | `T` (0x41) |
-| `RelaxedPoW` | `false` | `false` (real scrypt PoW; same as Core reboot testnet) |
-| Standard mempool txs | required (non-standard rejected) | not required (non-standard accepted, same as Core `fRequireStandard = false`) |
+| | Mainnet | Reboot testnet | Regtest |
+|---|---------|----------------|---------|
+| P2P magic | `c0 c0 c0 c0` | `fd d4 dc e1` | `fa bf b5 da` |
+| P2P port (default; override with `"port"`) | **22556** | **44556** | **18444** (loopback) |
+| JSON-RPC | **22555** | **44555** | **18332** |
+| DNS seeds | **`seed.dogego.org`** and **`seed.thedogego.org`** (queried first), then `seed.multidoge.org`, `seed2.multidoge.org`, `seed.dogecoin.org` | **`tseed.dogego.org`** (default, queried first; Core ships none for this chain) | none |
+| Fixed seeds | `mainnet_seeds.go` (~250+) | `testnet_seeds.go` (33) | none |
+| Genesis block hash | `1a91e3dace36…` | `d5d619f8be02…` | `3d2160a3b5dc…` |
+| P2PKH prefix | `D` (0x1e) | `T` (0x41) | `m`/`n` (111) |
+| `RelaxedPoW` | `false` | `false` (real scrypt PoW; same as Core reboot testnet) | `false` (real scrypt, easy limit) |
+| Standard mempool txs | required (non-standard rejected) | not required (non-standard accepted, same as Core `fRequireStandard = false`) | not required |
 
 **Mainnet DNS seeds.** `ParamsFor(MainnetDogecoin)` queries [`seed.dogego.org`](https://seed.dogego.org) and `seed.thedogego.org` first, then the Core hostnames `seed.multidoge.org`, `seed2.multidoge.org`, and `seed.dogecoin.org`. Extra `"dnsseed"` hostnames from `dogecoinconf.json` are appended after that list (deduped, `chain.WithDNSSeeds`). Test: `chain/params_dns_test.go` (`TestMainnetDNSSeedsIncludeDogecoinOrg`).
 
@@ -78,7 +93,7 @@ These **select** or **tune** a hardcoded network; they do **not** redefine magic
 
 | Field | Effect |
 |-------|--------|
-| `"network"` | `mainnet` / `testnet` / `reboottestnet` → `ParamsFor` |
+| `"network"` | `mainnet` / `testnet` / `reboottestnet` / `regtest` / any compiled custom id → `ParamsFor` |
 | `"port"` | Core `-port`: TCP listen + advertise (0 = network default above) |
 | `"dogego_relay_cgnat.relay_port"` / `listen` | DGR QUIC UDP (default **24433**) |
 | `"dnsseed"` | Extra DNS hostnames merged into `Params.DNSSeeds` (appended after `seed.dogego.org` and `seed.thedogego.org` on mainnet and `tseed.dogego.org` and `tseed.thedogego.org` on reboot testnet) |
@@ -94,10 +109,10 @@ Schema: `config/conf.go`. Merge: `config/merge.go`. Wired in `node/run.go`.
 
 ### DogeGo-only ports (not P2P)
 
-| | Mainnet | Testnet | Reboot testnet |
-|---|---------|---------|----------------|
-| JSON-RPC default | `127.0.0.1:22555` | `127.0.0.1:44555` | `127.0.0.1:44555` |
-| Inbound P2P (default) | **22556** | **44556** | **44556** |
+| | Mainnet | Reboot testnet | Regtest |
+|---|---------|----------------|---------|
+| JSON-RPC default | `127.0.0.1:22555` | `127.0.0.1:44555` | `127.0.0.1:18332` |
+| Inbound P2P (default) | **22556** | **44556** | **18444** (loopback) |
 | DGR QUIC UDP (default) | **24433** | same | same |
 | Web UI default | `127.0.0.1:2013` | same | same |
 
@@ -113,28 +128,41 @@ Defaults match Dogecoin Core P2P/RPC (`config/rpc_defaults.go`). Override P2P wi
 
 ---
 
-## Changing testnet (or mainnet) parameters
+## Add a new Layer 1 or a new testnet
 
-### What you can change in one place
+Compile a new chain into the binary. Do not put magic or genesis in `dogecoinconf.json`.
 
-For a **new reboot testnet** experiment, start here:
+1. Copy `chain/custom_chain_example.go` to `chain/mychain.go` and remove the `//go:build ignore` line.
+2. Choose values that **do not collide** with Dogecoin mainnet, reboot testnet, or regtest:
+   - config id and datadir (`mychain`, `mychain4`, …)
+   - P2P magic (4 bytes)
+   - default P2P port and RPC port
+   - P2PKH address prefix
+   - genesis hash
+3. Mine a **real** genesis block for those bits. Registration and node start both need a header that matches the compiled hash. Do not invent placeholder headers.
+4. Fill consensus eras, subsidy, checkpoints (at least height 0), and optional DNS seeds.
+5. `Register` in `init()`. Rebuild. Start with `-network mychain`.
+6. Run `go test ./chain ./consensus`.
 
-1. **`chain/testnet.go`** - magic, port, genesis time/nonce/bits/hash hex
-2. **`chain/params.go`** - `ParamsFor(RebootTestnet)` assembly (address prefixes, `RelaxedPoW`)
-3. **`consensus/dogeconsensus.go`** - era heights (Digishield, AuxPoW, BIP heights)
-4. **`chain/checkpoints.go`** - at least height 0 checkpoint hash
-5. **`consensus/assumevalid.go`** - usually empty for testnet
-6. Regenerate or edit **`chain/testnet_seeds.go`** (or run `chain/_gen_seeds.py` after updating Core seeds)
+`chain.Register` refuses a new chain when id, magic, datadir, default ports, genesis hash, or P2PKH prefix matches a chain that is already compiled in. That keeps a new Layer 1 or testnet4 from talking to Dogecoin mainnet or reboot testnet by accident.
 
-Then run parity tests under `chain/*_test.go` and `consensus/*_test.go`.
+A later public testnet (for example testnet4) is the same process: new genesis, new magic, new ports, new datadir, `KindTestnet`.
+
+### Layer 2
+
+A Layer 2 overlay (ZK proofs, tokens, EVM bridge) does **not** register a new `chain.Network`. Keep Dogecoin mainnet or testnet as Layer 1 and add an extension. See [EXTENSIONS.md](EXTENSIONS.md). Use a new compiled chain only when the new system needs its own blocks, magic, and UTXO set.
+
+### Changing Dogecoin testnet or mainnet parameters
+
+Dogecoin mainnet stays locked to Core. For a reboot-testnet experiment, edit the reboot testnet spec in `chain/networks.go` (and seeds in `chain/testnet.go` / `testnet_seeds.go`), then wipe `testnet/` on every node.
 
 ### What stays in Core sync
 
-If this repo’s **`src/chainparams.cpp`** is still the spec, update **both** Core and DogeGo, or generate Go from Core (see roadmap below).
+If this repo’s **`src/chainparams.cpp`** is still the spec, update **both** Core and DogeGo.
 
 ### Operator JSON cannot replace genesis
 
-Do not put magic, genesis, or checkpoint tables in `dogecoinconf.json`. Use `"network"` to pick a built-in chain.
+Do not put magic, genesis, or checkpoint tables in `dogecoinconf.json`. Use `"network"` to pick a compiled chain.
 
 ---
 
@@ -162,11 +190,7 @@ Today only **fixed seeds** are codegen’d (`chain/_gen_seeds.py` ← `chainpara
 
 **Target for contributors:**
 
-1. One struct per network (e.g. `chain/networks/mainnet.go`, `chain/networks/reboottestnet.go`) holding wire + genesis + checkpoints + min work + assumevalid + consensus era table.
-2. CI check that generated Go matches `src/chainparams.cpp` (or a checked-in JSON export).
-3. `ParamsFor` returns the full bundle; `consensus.LookupConsensus` becomes a thin wrapper.
-
-Until that lands, use this document as the checklist when editing chain identity.
+The registry in `chain/spec.go` is that bundle. `ParamsFor` and `consensus.LookupConsensus` read it. Remaining work: CI that checks generated Go against `src/chainparams.cpp`.
 
 ---
 

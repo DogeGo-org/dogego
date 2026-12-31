@@ -514,7 +514,7 @@
     },
     "network": {
       "label": "Netzwerk",
-      "help": "mainnet = echtes Dogecoin. testnet = Reboot-Testnet. Mainnet + Testnet startet beide Knoten in diesem Datenordner (localhost:2013 und localhost:2014). Zum Anwenden neu starten."
+      "help": "mainnet = echtes Dogecoin. testnet = Reboot-Testnet. regtest = lokale Entwicklungskette ohne Münzwert. Mainnet + Testnet startet beide Knoten in diesem Datenordner (localhost:2013 und localhost:2014). Zum Anwenden neu starten."
     },
     "nodeMode": {
       "label": "Knotenmodus",
@@ -963,11 +963,15 @@
       },
       "testnet": {
         "title": "Testnet",
-        "sub": "Reboot-Testnet in diesem Repo"
+        "sub": "Öffentliche Übungskette. Die Münzen haben keinen Wert."
       },
       "both": {
         "title": "Mainnet + Testnet",
         "sub": "Beide Knoten zusammen"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Lokale Entwicklungskette. Sofortige Blöcke. Bleibt auf diesem PC."
       }
     },
     "networkWizard": {
@@ -978,6 +982,10 @@
       "testnet": {
         "title": "Testnet",
         "sub": "Sichere Sandbox - zuerst empfohlen"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Lokale Entwicklungskette. Sofortige Blöcke. Keine öffentlichen Peers."
       }
     },
     "mode": {
@@ -2024,7 +2032,7 @@
     },
     "network": {
       "label": "Netzwerk",
-      "help": "mainnet ist produktives Dogecoin. testnet ist die Reboot-Testchain in diesem Repository."
+      "help": "mainnet ist produktives Dogecoin. testnet ist die Reboot-Testchain. regtest ist eine lokale Entwicklungskette. Die Münzen haben keinen Wert."
     },
     "chainDisk": {
       "label": "Chain-Festplatte",

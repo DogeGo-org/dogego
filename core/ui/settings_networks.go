@@ -287,10 +287,13 @@ func applyDualNetworkTip(f *config.File, network, extra string) {
 
 func canonicalSettingsNetwork(network string) string {
 	n := strings.ToLower(strings.TrimSpace(network))
-	if n == "testnet" || n == "reboottestnet" {
-		return "testnet"
+	if spec, ok := chain.SpecByName(n); ok {
+		return spec.ID
 	}
-	return "mainnet"
+	if n == "both" {
+		return "both"
+	}
+	return n
 }
 
 func stopOtherSettingsInstances(dataDir, keepNetwork string) {

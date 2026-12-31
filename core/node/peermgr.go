@@ -789,6 +789,9 @@ func (pm *PeerMgr) listenLoop(ctx context.Context) {
 	}
 	pm.mu.Unlock()
 	addr := fmt.Sprintf(":%d", port)
+	if chain.LocalOnly(pm.params.Net) {
+		addr = fmt.Sprintf("127.0.0.1:%d", port)
+	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		applog.Line("net", "P2P inbound listen "+addr+": "+err.Error())

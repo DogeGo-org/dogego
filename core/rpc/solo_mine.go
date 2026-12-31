@@ -143,7 +143,7 @@ func mineLegacyBlockInProcess(
 		binary.LittleEndian.PutUint32(h80[76:80], 0)
 		info = mining.DeviceInfo{Backend: "cpu", Name: "relaxed"}
 	} else {
-		nonce, ok, di := mining.Search(ctx, h80[:76], bits, preferGPU, maxTries)
+		nonce, ok, di := mining.SearchWithLimit(ctx, h80[:76], bits, preferGPU, maxTries, consensus.PowLimitHexForParams(p))
 		info = di
 		if !ok {
 			return "", nil, info, fmt.Errorf("exceeded maxtries (%d) mining block at height %d", maxTries, next)
@@ -176,7 +176,6 @@ func mineAuxPowBlockInProcess(
 	preferGPU bool,
 	maxTries uint64,
 ) (display string, payload []byte, info mining.DeviceInfo, err error) {
-	_ = p
 	tip, _, _ := activeChainFromJournal(j, raw, paths)
 	next := tip + 1
 	h80tip, err := j.ReadHeaderAt(tip)
@@ -214,7 +213,7 @@ func mineAuxPowBlockInProcess(
 	if err != nil {
 		return "", nil, info, err
 	}
-	nonce, ok, di := mining.Search(ctx, aux.ParentHeader80[:76], bits, preferGPU, maxTries)
+	nonce, ok, di := mining.SearchWithLimit(ctx, aux.ParentHeader80[:76], bits, preferGPU, maxTries, consensus.PowLimitHexForParams(p))
 	info = di
 	if !ok {
 		return "", nil, info, fmt.Errorf("exceeded maxtries (%d) mining auxpow block at height %d", maxTries, next)

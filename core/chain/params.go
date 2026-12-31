@@ -15,6 +15,8 @@ const (
 	RebootTestnet Network = iota
 	// MainnetDogecoin matches CMainParams (magic 0xc0c0c0c0, port 22556).
 	MainnetDogecoin
+	// Regtest matches CRegTestParams in Dogecoin Core 1.14.9 (magic fabfb5da, port 18444).
+	Regtest
 )
 
 // RequireStandard reports whether the mempool enforces the standard
@@ -22,7 +24,15 @@ const (
 // on mainnet, false on testnet, where non-standard transactions are relayed
 // and mined by default).
 func (n Network) RequireStandard() bool {
+	if spec, ok := SpecFor(n); ok {
+		return spec.RequireStandard
+	}
 	return n == MainnetDogecoin
+}
+
+// IsRegtest reports Core-style local regression test chain params.
+func (n Network) IsRegtest() bool {
+	return n == Regtest
 }
 
 // Params holds P2P and genesis fields for one network.
@@ -56,6 +66,10 @@ type Params struct {
 
 	// RelaxedPoW skips CheckScryptPoW when linking headers (legacy test helper; reboot testnet uses real scrypt PoW).
 	RelaxedPoW bool
+
+	// PowLimitHex is the MSB-first proof-of-work ceiling (Core consensus.powLimit).
+	// Empty means the Dogecoin mainnet / reboot testnet limit.
+	PowLimitHex string
 }
 
 // IsRebootTestnet reports reboot testnet chain params (CTestNetParams in Core).
@@ -63,57 +77,16 @@ func (p Params) IsRebootTestnet() bool {
 	return p.Net == RebootTestnet
 }
 
-// ParamsFor returns bundled chain parameters for reboot testnet and mainnet.
+// IsRegtest reports Core 1.14.9 regtest chain params.
+func (p Params) IsRegtest() bool {
+	return p.Net == Regtest
+}
+
+// ParamsFor returns bundled chain parameters for a registered network.
 func ParamsFor(net Network) (Params, error) {
-	switch net {
-	case RebootTestnet:
-		fp := make([]string, len(TestnetFixedSeedAddrs))
-		copy(fp, TestnetFixedSeedAddrs)
-		return Params{
-			Net:                  RebootTestnet,
-			Magic:                Magic,
-			Port:                 Port,
-			DNSSeeds:             []string{"tseed.dogego.org", "tseed.thedogego.org"},
-			FixedPeers:           fp,
-			GenesisVer:           GenesisVer,
-			GenesisTime:          GenesisTime,
-			GenesisNonce:         GenesisNonce,
-			GenesisBits:          GenesisBits,
-			GenesisMerkleRootHex: GenesisMerkleRootHex,
-			GenesisBlockHashHex:  GenesisBlockHashHex,
-			ProtocolVersion:      ProtocolVersion,
-			NodeNetwork:          NodeNetwork,
-			PubkeyHashAddrID:     0x41,
-			ScriptHashAddrID:     0x42,
-			PrivKeyWIFVersion:    193,
-			RelaxedPoW:           false,
-		}, nil
-	case MainnetDogecoin:
-		mfp := make([]string, len(MainnetFixedSeedAddrs))
-		copy(mfp, MainnetFixedSeedAddrs)
-		// Dogecoin mainnet (CMainParams): pchMessageStart c0 c0 c0 c0, port 22556.
-		return Params{
-			Net:   MainnetDogecoin,
-			Magic: [4]byte{0xc0, 0xc0, 0xc0, 0xc0},
-			Port:  22556,
-			// seed.dogego.org and seed.thedogego.org are queried first so a new
-			// mainnet node can find a DogeGo peer before the Core DNS seeds.
-			DNSSeeds:             []string{"seed.dogego.org", "seed.thedogego.org", "seed.multidoge.org", "seed2.multidoge.org", "seed.dogecoin.org"},
-			FixedPeers:           mfp,
-			ProtocolVersion:      ProtocolVersion,
-			NodeNetwork:          NodeNetwork,
-			PubkeyHashAddrID:     30,
-			ScriptHashAddrID:     22,
-			PrivKeyWIFVersion:    158,
-			GenesisMerkleRootHex: "5b2a3f53f605d62c53e62932dac6925e3d74afa5a4b459745c36d42d0ed26a69",
-			GenesisBlockHashHex:  "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691",
-			GenesisVer:           1,
-			GenesisTime:          1386325540,
-			GenesisNonce:         99943,
-			GenesisBits:          0x1e0ffff0,
-			RelaxedPoW:           false,
-		}, nil
-	default:
+	spec, ok := SpecFor(net)
+	if !ok {
 		return Params{}, fmt.Errorf("unknown network %d", net)
 	}
+	return spec.Params, nil
 }

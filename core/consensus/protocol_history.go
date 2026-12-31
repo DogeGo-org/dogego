@@ -20,22 +20,16 @@ type ProtocolChange struct {
 // DigishieldActivationHeight is the first mainnet block that uses per-block Digishield retargets.
 // Reboot testnet enables Digishield from height 1 (height 0 stays on the launch window).
 func DigishieldActivationHeight(net chain.Network) int64 {
-	switch net {
-	case chain.MainnetDogecoin:
-		return 145000
-	case chain.RebootTestnet:
-		return 1
-	default:
-		return 0
+	if spec, ok := chain.SpecFor(net); ok {
+		return spec.DigishieldActivationHeight
 	}
+	return 0
 }
 
 // ProtocolChanges lists Dogecoin consensus changes in height order.
 // Heights come from the same parameters ConnectBlock uses.
 func ProtocolChanges(net chain.Network) []ProtocolChange {
-	switch net {
-	case chain.MainnetDogecoin, chain.RebootTestnet:
-	default:
+	if _, ok := chain.SpecFor(net); !ok {
 		return nil
 	}
 	dc := LookupConsensus(net, 1<<30)
@@ -51,12 +45,18 @@ func ProtocolChanges(net chain.Network) []ProtocolChange {
 	if net == chain.RebootTestnet {
 		out[0].Summary = "Genesis block on reboot testnet. Digishield, the 10,000 DOGE tail subsidy, and 240-block coinbase maturity start at the next block."
 	}
+	if net == chain.Regtest {
+		out[0].Summary = "Genesis block on local regtest. Easy proof of work, no difficulty retarget, and 60-block coinbase maturity. Digishield starts at height 10. AuxPoW starts at height 20."
+	}
 	out = append(out, ProtocolChange{
 		ID: "digishield", Height: digi, Kind: "hard", Name: "Digishield",
 		Summary: "Hard fork. Difficulty retargets every block instead of every 4 hours. The random subsidy ends and the fixed halving schedule starts. Coinbases created from this height mature after 240 blocks.",
 	})
 	if net == chain.RebootTestnet {
 		out[len(out)-1].Summary = "Hard fork from block 1. Digishield retargets, a flat 10,000 DOGE subsidy, and 240-block coinbase maturity."
+	}
+	if net == chain.Regtest {
+		out[len(out)-1].Summary = "Digishield parameters apply from height 10. Difficulty still does not retarget on regtest."
 	}
 	out = append(out, ProtocolChange{
 		ID: "auxpow", Height: aux, Kind: "hard", Name: "AuxPoW",

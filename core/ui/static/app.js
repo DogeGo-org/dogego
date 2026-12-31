@@ -6181,6 +6181,7 @@
     if (netEl) {
       if (net === "mainnet") netEl.textContent = "1. Network: mainnet selected (production chain).";
       else if (net === "testnet") netEl.textContent = "1. Network: testnet selected (safe for first runs).";
+      else if (net === "regtest") netEl.textContent = "1. Network: regtest selected (local development, coins have no value).";
       else netEl.textContent = "1. Network: " + (net || "unknown");
     }
 
@@ -15121,8 +15122,9 @@
 
   function settingsLiveNetworkName() {
     let n = String((dogegoSavedConfig && dogegoSavedConfig.network) || (lastSummary && (lastSummary.network || lastSummary.chain)) || "mainnet").toLowerCase();
-    if (n !== "testnet" && n !== "reboottestnet") n = "mainnet";
-    return n;
+    if (n === "reboottestnet" || n === "test") n = "testnet";
+    if (n === "main") n = "mainnet";
+    return n || "mainnet";
   }
 
   function settingsNetworkForPreview() {
@@ -15194,10 +15196,19 @@
     uacommentPreviewTimer = setTimeout(refreshUACommentPreview, 280);
   }
 
+  let compiledNetworkInfo = [];
+
   function networkPortDefaults(net) {
     const n = String(net || (lastSummary && (lastSummary.network || lastSummary.chain)) || ($("st-network") && $("st-network").value) || "").toLowerCase();
+    const hit = compiledNetworkInfo.find((row) => row && (row.id === n || row.rpc_chain === n));
+    if (hit && hit.rpc_port && hit.p2p_port) {
+      return { rpc: "127.0.0.1:" + hit.rpc_port, p2p: hit.p2p_port };
+    }
     if (n === "testnet" || n === "reboottestnet") {
       return { rpc: "127.0.0.1:44555", p2p: 44556 };
+    }
+    if (n === "regtest") {
+      return { rpc: "127.0.0.1:18332", p2p: 18444 };
     }
     return { rpc: "127.0.0.1:22555", p2p: 22556 };
   }
@@ -15205,7 +15216,7 @@
   function isStockRPCListen(addr) {
     const a = String(addr || "").trim().toLowerCase();
     return a === "" ||
-      a === "127.0.0.1:22555" || a === "127.0.0.1:44555" ||
+      a === "127.0.0.1:22555" || a === "127.0.0.1:44555" || a === "127.0.0.1:18332" ||
       a === "127.0.0.1:22557" || a === "127.0.0.1:44556" || a === "127.0.0.1:18556";
   }
 
@@ -15213,10 +15224,13 @@
     const a = String(addr || "").trim().toLowerCase();
     const n = String(net || "").toLowerCase();
     const testnet = n === "testnet" || n === "reboottestnet";
-    if (testnet) {
-      return a === "127.0.0.1:22555" || a === "127.0.0.1:22557";
+    if (n === "regtest") {
+      return a === "127.0.0.1:22555" || a === "127.0.0.1:22557" || a === "127.0.0.1:44555";
     }
-    return a === "127.0.0.1:44555" || a === "127.0.0.1:44556" || a === "127.0.0.1:18556";
+    if (testnet) {
+      return a === "127.0.0.1:22555" || a === "127.0.0.1:22557" || a === "127.0.0.1:18332";
+    }
+    return a === "127.0.0.1:44555" || a === "127.0.0.1:44556" || a === "127.0.0.1:18556" || a === "127.0.0.1:18332";
   }
 
   function syncNetworkPortHints(rewriteMode) {
@@ -15244,16 +15258,23 @@
     }
     const rpcHint = $("st-rpc-port-hint");
     if (rpcHint) {
-      rpcHint.innerHTML = ports.rpc.indexOf("44555") >= 0
-        ? "Testnet JSON-RPC default is <code>127.0.0.1:44555</code> (same as Dogecoin Core). Mainnet is <code>127.0.0.1:22555</code>. Empty disables external RPC (Console still works)."
-        : "Mainnet JSON-RPC default is <code>127.0.0.1:22555</code> (same as Dogecoin Core). Testnet is <code>127.0.0.1:44555</code>. Empty disables external RPC (Console still works).";
+      if (ports.rpc.indexOf("18332") >= 0) {
+        rpcHint.innerHTML = "Regtest JSON-RPC default is <code>127.0.0.1:18332</code> (same as Dogecoin Core). Empty disables external RPC (Console still works).";
+      } else if (ports.rpc.indexOf("44555") >= 0) {
+        rpcHint.innerHTML = "Testnet JSON-RPC default is <code>127.0.0.1:44555</code> (same as Dogecoin Core). Mainnet is <code>127.0.0.1:22555</code>. Empty disables external RPC (Console still works).";
+      } else {
+        rpcHint.innerHTML = "Mainnet JSON-RPC default is <code>127.0.0.1:22555</code> (same as Dogecoin Core). Testnet is <code>127.0.0.1:44555</code>. Empty disables external RPC (Console still works).";
+      }
     }
     const customPort = parseInt($("st-port") && $("st-port").value, 10);
     const effectiveP2P = (!isNaN(customPort) && customPort > 0) ? customPort : ports.p2p;
     const p2pHint = $("st-p2p-port-hint");
     if (p2pHint) {
+      const localHit = compiledNetworkInfo.find((row) => row && row.id === net);
+      const localOnly = net === "regtest" || !!(localHit && localHit.local_only);
       p2pHint.innerHTML = "P2P listen/advertise TCP port is <code>" + effectiveP2P + "</code>" +
         (effectiveP2P === ports.p2p ? " (network default; same as Dogecoin Core)" : " (custom - forward this TCP port on your router for inbound)") +
+        (localOnly ? ". Regtest listens on 127.0.0.1 only." : "") +
         ". Leave blank in Settings for default <code>" + ports.p2p + "</code>.";
     }
     if ($("st-port") && !$("st-port").value) $("st-port").placeholder = String(ports.p2p);
@@ -15285,7 +15306,9 @@
     if ($("st-peer")) $("st-peer").value = f.peer || "";
     if ($("st-network")) {
       const net = String(f.network || "testnet").toLowerCase();
-      $("st-network").value = net === "mainnet" ? "mainnet" : "testnet";
+      if (net === "mainnet" || net === "regtest" || net === "both") $("st-network").value = net;
+      else if (net === "reboottestnet") $("st-network").value = "testnet";
+      else $("st-network").value = net || "testnet";
     }
     if ($("st-rpc")) $("st-rpc").value = f.rpc || "";
     syncNetworkPortHints("cross");
@@ -19725,6 +19748,30 @@
     syncNetworkPortHints(true);
     syncUACommentSettingsUI();
   });
+  fetch("/api/networks", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((d) => {
+    const cards = $("st-network-cards");
+    const sel = $("st-network");
+    if (!cards || !sel || !d || !Array.isArray(d.networks)) return;
+    compiledNetworkInfo = d.networks;
+    d.networks.forEach((n) => {
+      if (!n || !n.id || n.builtin) return;
+      if (sel.querySelector('option[value="' + n.id + '"]')) return;
+      const opt = document.createElement("option");
+      opt.value = n.id;
+      opt.textContent = n.id;
+      sel.appendChild(opt);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-card";
+      btn.setAttribute("data-value", n.id);
+      btn.setAttribute("role", "option");
+      btn.innerHTML = "<strong></strong><span></span>";
+      btn.querySelector("strong").textContent = n.title || n.id;
+      btn.querySelector("span").textContent = n.summary || "Compiled custom chain";
+      cards.appendChild(btn);
+    });
+    if (typeof syncSettingsChoiceCards === "function") syncSettingsChoiceCards();
+  }).catch(() => {});
   $("st-port") && $("st-port").addEventListener("input", () => syncNetworkPortHints(false));
   $("st-port") && $("st-port").addEventListener("change", () => syncNetworkPortHints(false));
   $("st-dgr-port") && $("st-dgr-port").addEventListener("change", () => {

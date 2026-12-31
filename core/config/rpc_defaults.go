@@ -5,28 +5,29 @@
 
 package config
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+
+	"dogego/chain"
+)
 
 // DefaultRPCListenAddr returns the loopback JSON-RPC bind address for a full node when rpc is unset.
-// Ports match Dogecoin Core: mainnet :22555, testnet :44555.
+// Ports match Dogecoin Core: mainnet :22555, testnet :44555, regtest :18332.
 // If Core is already bound to :22555, set "rpc": "127.0.0.1:22557" for side-by-side.
 func DefaultRPCListenAddr(network string) string {
-	switch strings.ToLower(strings.TrimSpace(network)) {
-	case "testnet", "reboottestnet":
-		return "127.0.0.1:44555"
-	default:
-		return "127.0.0.1:22555"
+	if spec, ok := chain.SpecByName(network); ok {
+		return fmt.Sprintf("127.0.0.1:%d", spec.RPCPort)
 	}
+	return "127.0.0.1:22555"
 }
 
-// DefaultP2PPort is the inbound Dogecoin P2P listen port (Core CMainParams / CTestNetParams).
+// DefaultP2PPort is the inbound Dogecoin P2P listen port (Core CMainParams / CTestNetParams / CRegTestParams).
 func DefaultP2PPort(network string) int {
-	switch strings.ToLower(strings.TrimSpace(network)) {
-	case "testnet", "reboottestnet":
-		return 44556
-	default:
-		return 22556
+	if spec, ok := chain.SpecByName(network); ok {
+		return spec.Params.Port
 	}
+	return 22556
 }
 
 // EffectiveP2PPort returns Core -port when set, otherwise the network default.
@@ -43,7 +44,7 @@ func DefaultDGRRelayPort() int {
 	return defaultDGRRelayPort
 }
 
-// NormalizeRPCListenAddr remaps a leftover default from the other network
+// NormalizeRPCListenAddr remaps a leftover default from another registered network
 // (for example testnet :44555 saved while network is mainnet). Custom binds
 // such as :22557 (Core already on :22555) are left alone.
 func NormalizeRPCListenAddr(network, addr string) string {
@@ -52,15 +53,18 @@ func NormalizeRPCListenAddr(network, addr string) string {
 		return strings.TrimSpace(addr)
 	}
 	want := DefaultRPCListenAddr(network)
-	switch strings.ToLower(strings.TrimSpace(network)) {
-	case "testnet", "reboottestnet":
-		switch a {
-		case "127.0.0.1:22555", "127.0.0.1:22557":
+	if a == strings.ToLower(want) {
+		return strings.TrimSpace(addr)
+	}
+	for _, spec := range chain.ListSpecs() {
+		stock := fmt.Sprintf("127.0.0.1:%d", spec.RPCPort)
+		if a == stock {
 			return want
 		}
-	default:
-		switch a {
-		case "127.0.0.1:44555", "127.0.0.1:44556", "127.0.0.1:18556":
+	}
+	switch a {
+	case "127.0.0.1:22557", "127.0.0.1:44556", "127.0.0.1:18556":
+		if spec, ok := chain.SpecByName(network); ok && spec.ID != "mainnet" {
 			return want
 		}
 	}

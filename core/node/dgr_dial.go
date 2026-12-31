@@ -7,13 +7,24 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"sync"
+	"sync/atomic"
 
 	"dogego/applog"
+	"dogego/chain"
 	"dogego/httptls"
 	"dogego/p2p"
 )
+
+// localOnlyP2P is set while a local-only chain (regtest) is running.
+var localOnlyP2P atomic.Bool
+
+// SetLocalOnlyP2P restricts outbound P2P dials to loopback.
+func SetLocalOnlyP2P(on bool) {
+	localOnlyP2P.Store(on)
+}
 
 // dgrTunnelDialState holds process-wide DGR P2P dial settings (phase 2 polish).
 type dgrTunnelDialState struct {
@@ -46,6 +57,9 @@ func ClearDGRTunnelDial() {
 func DialP2POutbound(ctx context.Context, dialer net.Dialer, addr string) (net.Conn, bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if localOnlyP2P.Load() && !chain.HostIsLoopback(addr) {
+		return nil, false, fmt.Errorf("local-only chain refuses non-loopback peer %s", addr)
 	}
 	if IsSelfAddr(addr) {
 		return nil, false, ErrConnectedToSelf

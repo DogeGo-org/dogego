@@ -1,5 +1,9 @@
 {
-  "meta": { "code": "en", "name": "English", "native": "English" },
+  "meta": {
+    "code": "en",
+    "name": "English",
+    "native": "English"
+  },
   "settingsLists": {
     "rpcAllowHint": "Same as Dogecoin Core -rpcallowip. Add one IP or network at a time, for example 192.168.1.80 or 192.168.1.0/24. 127.0.0.1 is always allowed. With an empty list, every other computer is refused.",
     "extRemoteLabel": "Allow extension install from other computers (allow_remote_extension_install)",
@@ -186,18 +190,65 @@
       "finish": "Finish"
     },
     "stepMeta": [
-      { "title": "Choose your setup", "desc": "Pick one profile - you can fine-tune details on the next screens." },
-      { "title": "Data folder", "desc": "Where chain files live. Network and mode come from your profile." },
-      { "title": "Network & checks", "desc": "P2P connectivity, firewall, and automatic port/CGNAT checks." },
-      { "title": "Sync & indexer", "desc": "Full-node download options (skipped in SPV mode)." },
-      { "title": "Wallet & finish", "desc": "Secure your wallet, choose how DogeGo starts, then review and start the node." }
+      {
+        "title": "Choose your setup",
+        "desc": "Pick one profile - you can fine-tune details on the next screens."
+      },
+      {
+        "title": "Data folder",
+        "desc": "Where chain files live. Network and mode come from your profile."
+      },
+      {
+        "title": "Network & checks",
+        "desc": "P2P connectivity, firewall, and automatic port/CGNAT checks."
+      },
+      {
+        "title": "Sync & indexer",
+        "desc": "Full-node download options (skipped in SPV mode)."
+      },
+      {
+        "title": "Wallet & finish",
+        "desc": "Secure your wallet, choose how DogeGo starts, then review and start the node."
+      }
     ],
     "profileEssential": "Tap a card below. Each option sets network, node mode, wallet, and P2P defaults for you.",
     "profiles": {
-      "firstRun": { "title": "Try testnet", "sub": "Practice network with coins that have no value. Safe for experiments and mining.", "tags": ["testnet", "full", "wallet"] },
-      "mainnet": { "title": "Full node only", "sub": "Real Dogecoin (mainnet) without a wallet. Supports the network by validating and relaying.", "tags": ["mainnet", "full", "relay"] },
-      "mainnetWallet": { "title": "Full node + wallet", "sub": "Real Dogecoin (mainnet). Validates every block and lets you send and receive DOGE.", "tags": ["mainnet", "full", "wallet"] },
-      "spvWallet": { "title": "Light SPV + wallet", "sub": "Headers only · low disk · CGNAT-friendly", "tags": ["testnet", "spv", "cgnat"] }
+      "firstRun": {
+        "title": "Try testnet",
+        "sub": "Practice network with coins that have no value. Safe for experiments and mining.",
+        "tags": [
+          "testnet",
+          "full",
+          "wallet"
+        ]
+      },
+      "mainnet": {
+        "title": "Full node only",
+        "sub": "Real Dogecoin (mainnet) without a wallet. Supports the network by validating and relaying.",
+        "tags": [
+          "mainnet",
+          "full",
+          "relay"
+        ]
+      },
+      "mainnetWallet": {
+        "title": "Full node + wallet",
+        "sub": "Real Dogecoin (mainnet). Validates every block and lets you send and receive DOGE.",
+        "tags": [
+          "mainnet",
+          "full",
+          "wallet"
+        ]
+      },
+      "spvWallet": {
+        "title": "Light SPV + wallet",
+        "sub": "Headers only · low disk · CGNAT-friendly",
+        "tags": [
+          "testnet",
+          "spv",
+          "cgnat"
+        ]
+      }
     },
     "showAdvanced": "Show advanced options on later steps",
     "loadingTitle": "Starting DogeGo",
@@ -464,7 +515,7 @@
     },
     "network": {
       "label": "Network",
-      "help": "mainnet = real Dogecoin. testnet = reboot testnet. Mainnet + testnet runs both nodes in this data folder (localhost:2013 and localhost:2014). Restart to apply."
+      "help": "mainnet = real Dogecoin. testnet = reboot testnet. regtest = local development chain with no coin value. Mainnet + testnet runs both nodes in this data folder (localhost:2013 and localhost:2014). Restart to apply."
     },
     "nodeMode": {
       "label": "Node mode",
@@ -895,59 +946,160 @@
   },
   "choices": {
     "network": {
-      "mainnet": { "title": "Mainnet", "sub": "Production Dogecoin chain" },
-      "testnet": { "title": "Testnet", "sub": "Reboot testnet in this repo" },
-      "both": { "title": "Mainnet + testnet", "sub": "Run both nodes together" }
+      "mainnet": {
+        "title": "Mainnet",
+        "sub": "Production Dogecoin chain"
+      },
+      "testnet": {
+        "title": "Testnet",
+        "sub": "Public practice chain. Coins have no value."
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Local development chain. Instant blocks. Stays on this PC."
+      },
+      "both": {
+        "title": "Mainnet + testnet",
+        "sub": "Run both nodes together"
+      }
     },
     "networkWizard": {
-      "mainnet": { "title": "Mainnet", "sub": "Real Dogecoin chain" },
-      "testnet": { "title": "Testnet", "sub": "Practice coins with no value" }
+      "mainnet": {
+        "title": "Mainnet",
+        "sub": "Real Dogecoin chain"
+      },
+      "testnet": {
+        "title": "Testnet",
+        "sub": "Practice coins with no value"
+      },
+      "regtest": {
+        "title": "Regtest",
+        "sub": "Local development chain. Instant blocks. No public peers."
+      }
     },
     "mode": {
-      "full": { "title": "Full node", "sub": "Headers + block bodies" },
-      "spv": { "title": "SPV", "sub": "Headers only, less disk" }
+      "full": {
+        "title": "Full node",
+        "sub": "Headers + block bodies"
+      },
+      "spv": {
+        "title": "SPV",
+        "sub": "Headers only, less disk"
+      }
     },
     "modeWizard": {
-      "full": { "title": "Full node", "sub": "Headers + block bodies + explorer" },
-      "spv": { "title": "SPV (light)", "sub": "Headers only - small disk" }
+      "full": {
+        "title": "Full node",
+        "sub": "Headers + block bodies + explorer"
+      },
+      "spv": {
+        "title": "SPV (light)",
+        "sub": "Headers only - small disk"
+      }
     },
     "p2p": {
-      "both": { "title": "Both", "sub": "Inbound + outbound relay" },
-      "cgnat": { "title": "CGNAT", "sub": "Outbound only (Starlink / NAT)" },
-      "classic": { "title": "Classic", "sub": "Inbound listen + outbound" }
+      "both": {
+        "title": "Both",
+        "sub": "Inbound + outbound relay"
+      },
+      "cgnat": {
+        "title": "CGNAT",
+        "sub": "Outbound only (Starlink / NAT)"
+      },
+      "classic": {
+        "title": "Classic",
+        "sub": "Inbound listen + outbound"
+      }
     },
     "p2pWizard": {
-      "both": { "title": "Both", "sub": "Inbound + outbound · DGR relay auto-configured" },
-      "cgnat": { "title": "CGNAT", "sub": "Outbound only (Starlink / no port forward)" },
-      "classic": { "title": "Classic", "sub": "Inbound listen + outbound" }
+      "both": {
+        "title": "Both",
+        "sub": "Inbound + outbound · DGR relay auto-configured"
+      },
+      "cgnat": {
+        "title": "CGNAT",
+        "sub": "Outbound only (Starlink / no port forward)"
+      },
+      "classic": {
+        "title": "Classic",
+        "sub": "Inbound listen + outbound"
+      }
     },
     "firewall": {
-      "auto": { "title": "Auto", "sub": "Add rules when needed" },
-      "always": { "title": "Always", "sub": "Always manage rules" },
-      "never": { "title": "Never", "sub": "Skip OS firewall" }
+      "auto": {
+        "title": "Auto",
+        "sub": "Add rules when needed"
+      },
+      "always": {
+        "title": "Always",
+        "sub": "Always manage rules"
+      },
+      "never": {
+        "title": "Never",
+        "sub": "Skip OS firewall"
+      }
     },
     "firewallWizard": {
-      "auto": { "title": "Auto", "sub": "Add rules when needed" },
-      "always": { "title": "Always", "sub": "Always manage" },
-      "never": { "title": "Never", "sub": "Skip" }
+      "auto": {
+        "title": "Auto",
+        "sub": "Add rules when needed"
+      },
+      "always": {
+        "title": "Always",
+        "sub": "Always manage"
+      },
+      "never": {
+        "title": "Never",
+        "sub": "Skip"
+      }
     },
     "upnp": {
-      "auto": { "title": "Auto", "sub": "Try when listening" },
-      "enable": { "title": "Enable", "sub": "Always try mapping" },
-      "disable": { "title": "Disable", "sub": "Off" }
+      "auto": {
+        "title": "Auto",
+        "sub": "Try when listening"
+      },
+      "enable": {
+        "title": "Enable",
+        "sub": "Always try mapping"
+      },
+      "disable": {
+        "title": "Disable",
+        "sub": "Off"
+      }
     },
     "upnpWizard": {
-      "auto": { "title": "Auto", "sub": "When listening" },
-      "enable": { "title": "Enable", "sub": "Always try" },
-      "disable": { "title": "Disable", "sub": "Off" }
+      "auto": {
+        "title": "Auto",
+        "sub": "When listening"
+      },
+      "enable": {
+        "title": "Enable",
+        "sub": "Always try"
+      },
+      "disable": {
+        "title": "Disable",
+        "sub": "Off"
+      }
     },
     "blockLayout": {
-      "perfile": { "title": "Per file", "sub": "One .bin per block" },
-      "bundled": { "title": "Bundled", "sub": "blk*.dat layout" }
+      "perfile": {
+        "title": "Per file",
+        "sub": "One .bin per block"
+      },
+      "bundled": {
+        "title": "Bundled",
+        "sub": "blk*.dat layout"
+      }
     },
     "blockLayoutWizard": {
-      "bundled": { "title": "Bundled", "sub": "blk*.dat recommended" },
-      "perfile": { "title": "Per file", "sub": "One .bin per block" }
+      "bundled": {
+        "title": "Bundled",
+        "sub": "blk*.dat recommended"
+      },
+      "perfile": {
+        "title": "Per file",
+        "sub": "One .bin per block"
+      }
     }
   },
   "pages": {
@@ -1800,18 +1952,65 @@
     "close": "Close"
   },
   "overview": {
-    "blockTip": { "label": "Block tip", "help": "Best connected block height on a full node. In SPV mode this shows the header tip instead.", "foot": "Best connected block height" },
-    "headerTip": { "label": "Header tip", "help": "Best block height on the header chain your node has validated. May run ahead of downloaded blocks during sync.", "foot": "Header chain height" },
-    "chainTip": { "label": "Chain tip", "help": "Highest contiguous block body stored on this node (Blocks tip).", "foot": "Stored block bodies", "blocks": "Blocks" },
-    "sync": { "label": "Sync", "help": "Share of the header chain that already has a stored block body. This is download progress, not UTXO connect. When a wallet is enabled, wallet history scan progress is shown here too.", "foot": "Blocks vs headers" },
-    "coverage": { "label": "Coverage", "help": "Blocks vs headers is stored bodies over the local header tip. Headers vs network is your header tip over the best peer height. Index vs chain is tx or filter index height over the header tip.", "foot": "Headers vs network · index vs chain" },
-    "hashrate": { "label": "Hashrate", "help": "Network hashrate estimated from the header-tip difficulty and Dogecoin's 60s target spacing.", "foot": "Network estimate" },
-    "mining": { "label": "Mining", "help": "Local solo miner hashrate and blocks this node has found while mining is enabled.", "foot": "Blocks found" },
-    "mempool": { "label": "Mempool", "help": "Transactions waiting in your node's memory pool before inclusion in a block.", "foot": "Tx count in memory" },
-    "txProcessed": { "label": "Tx processed", "help": "Cumulative transactions indexed on the stored chain (from tx index when enabled).", "foot": "Indexed on stored chain" },
-    "peers": { "label": "Peers", "help": "Outbound connections your node opened, and inbound connections from other nodes (when listening).", "foot": "Out / in" },
-    "network": { "label": "Network", "help": "mainnet is production Dogecoin. testnet is the reboot test chain in this repository." },
-    "chainDisk": { "label": "Chain disk", "help": "Total size under your network datadir (headers, rawblocks, indexes)." }
+    "blockTip": {
+      "label": "Block tip",
+      "help": "Best connected block height on a full node. In SPV mode this shows the header tip instead.",
+      "foot": "Best connected block height"
+    },
+    "headerTip": {
+      "label": "Header tip",
+      "help": "Best block height on the header chain your node has validated. May run ahead of downloaded blocks during sync.",
+      "foot": "Header chain height"
+    },
+    "chainTip": {
+      "label": "Chain tip",
+      "help": "Highest contiguous block body stored on this node (Blocks tip).",
+      "foot": "Stored block bodies",
+      "blocks": "Blocks"
+    },
+    "sync": {
+      "label": "Sync",
+      "help": "Share of the header chain that already has a stored block body. This is download progress, not UTXO connect. When a wallet is enabled, wallet history scan progress is shown here too.",
+      "foot": "Blocks vs headers"
+    },
+    "coverage": {
+      "label": "Coverage",
+      "help": "Blocks vs headers is stored bodies over the local header tip. Headers vs network is your header tip over the best peer height. Index vs chain is tx or filter index height over the header tip.",
+      "foot": "Headers vs network · index vs chain"
+    },
+    "hashrate": {
+      "label": "Hashrate",
+      "help": "Network hashrate estimated from the header-tip difficulty and Dogecoin's 60s target spacing.",
+      "foot": "Network estimate"
+    },
+    "mining": {
+      "label": "Mining",
+      "help": "Local solo miner hashrate and blocks this node has found while mining is enabled.",
+      "foot": "Blocks found"
+    },
+    "mempool": {
+      "label": "Mempool",
+      "help": "Transactions waiting in your node's memory pool before inclusion in a block.",
+      "foot": "Tx count in memory"
+    },
+    "txProcessed": {
+      "label": "Tx processed",
+      "help": "Cumulative transactions indexed on the stored chain (from tx index when enabled).",
+      "foot": "Indexed on stored chain"
+    },
+    "peers": {
+      "label": "Peers",
+      "help": "Outbound connections your node opened, and inbound connections from other nodes (when listening).",
+      "foot": "Out / in"
+    },
+    "network": {
+      "label": "Network",
+      "help": "mainnet is production Dogecoin. testnet is the reboot test chain. regtest is a local development chain. Coins have no value."
+    },
+    "chainDisk": {
+      "label": "Chain disk",
+      "help": "Total size under your network datadir (headers, rawblocks, indexes)."
+    }
   },
   "msg": {
     "preflightOk": "All critical checks passed. Warnings are informational - you can still start.",

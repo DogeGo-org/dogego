@@ -50,10 +50,18 @@ func TestInspectSetupDataDirReportsExistingData(t *testing.T) {
 	if !rep.Exists || !rep.CoreLayout {
 		t.Fatalf("exists=%v core_layout=%v", rep.Exists, rep.CoreLayout)
 	}
-	if len(rep.Networks) != 2 {
+	if len(rep.Networks) < 2 {
 		t.Fatalf("networks: %d", len(rep.Networks))
 	}
-	m, tn := rep.Networks[0], rep.Networks[1]
+	var m, tn setupNetworkData
+	for _, n := range rep.Networks {
+		switch n.Network {
+		case "mainnet":
+			m = n
+		case "testnet":
+			tn = n
+		}
+	}
 	if m.Network != "mainnet" || !m.HasAnyData || m.HeaderTip != 2 || m.BodyTip != 2 || !m.RawBlocks || m.Chainstate || m.Wallet {
 		t.Fatalf("mainnet report: %+v", m)
 	}
