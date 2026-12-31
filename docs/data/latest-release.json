@@ -1,232 +1,232 @@
 {
   "manifestVersion": 1,
-  "generatedAt": "2026-12-28T14:25:41.335Z",
+  "generatedAt": "2026-12-31T19:38:54.892Z",
   "release": {
-    "tag": "v0.1.4-beta",
-    "version": "0.1.4",
-    "name": "DogeGo CORE 0.1.4-beta",
-    "body": "**Install**\n- Windows: `DogeGo-<version>-Setup-x64.exe` (Intel/AMD) or `DogeGo-<version>-Setup-arm64.exe` (Windows on ARM). Language picker, Start Menu, optional desktop shortcut, optional start at sign-in. Portable: `dogego-windows-amd64.exe` / `dogego-windows-arm64.exe`.\n- macOS: `DogeGo-<version>-mac-arm64.dmg` (Apple Silicon) or `-mac-amd64.dmg` (Intel). Drag DogeGo to Applications. Not notarized yet: first launch with right-click > Open.\n- Linux: `.deb` / `.rpm` / `.AppImage` for amd64 and arm64, plus raw `dogego-linux-amd64` / `dogego-linux-arm64`.\n- In-app updater uses the Setup on Windows Setup installs, otherwise the matching raw binary.\n- Verify downloads with `checksums.txt`; `manifest.json` lists every file with platform, arch and SHA256.\n\nOfficial binaries include **Raccoon-G-44** (vendored libdogecoin in-tree port) on Linux (amd64/arm64), Windows (amd64/arm64), and macOS (amd64/arm64).\n\nRelease builds **static-link** GMP/MPFR/zstd on all platforms so downloads run out of the box (no MSYS2 DLLs, no apt `libgmp`/`libmpfr`, no Homebrew dylibs).\n\nFalcon / Dilithium PQ also ship in all builds.\n\nReleases: https://github.com/dogego-org/dogego/releases\n\n\n**Full Changelog**: https://github.com/DogeGo-org/dogego/compare/v0.1.3-beta...v0.1.4-beta",
-    "htmlUrl": "https://github.com/DogeGo-org/dogego/releases/tag/v0.1.4-beta",
+    "tag": "v0.1.5-beta",
+    "version": "0.1.5",
+    "name": "DogeGo CORE 0.1.5-beta",
+    "body": "**Install**\n- Windows: `DogeGo-<version>-Setup-x64.exe` (Intel/AMD) or `DogeGo-<version>-Setup-arm64.exe` (Windows on ARM). Language picker, Start Menu, optional desktop shortcut, optional start at sign-in. Portable: `dogego-windows-amd64.exe` / `dogego-windows-arm64.exe`.\n- macOS: `DogeGo-<version>-mac-arm64.dmg` (Apple Silicon) or `-mac-amd64.dmg` (Intel). Drag DogeGo to Applications. Not notarized yet: first launch with right-click > Open.\n- Linux: `.deb` / `.rpm` / `.AppImage` for amd64 and arm64, plus raw `dogego-linux-amd64` / `dogego-linux-arm64`.\n- In-app updater uses the Setup on Windows Setup installs, otherwise the matching raw binary.\n- Verify downloads with `checksums.txt`; `manifest.json` lists every file with platform, arch and SHA256.\n\nOfficial binaries include **Raccoon-G-44** (vendored libdogecoin in-tree port) on Linux (amd64/arm64), Windows (amd64/arm64), and macOS (amd64/arm64).\n\nRelease builds **static-link** GMP/MPFR/zstd on all platforms so downloads run out of the box (no MSYS2 DLLs, no apt `libgmp`/`libmpfr`, no Homebrew dylibs).\n\nFalcon / Dilithium PQ also ship in all builds.\n\nReleases: https://github.com/dogego-org/dogego/releases\n\n\n**Full Changelog**: https://github.com/DogeGo-org/dogego/compare/v0.1.4-beta...v0.1.5-beta",
+    "htmlUrl": "https://github.com/DogeGo-org/dogego/releases/tag/v0.1.5-beta",
     "owner": "DogeGo-org",
     "repo": "dogego",
     "sourceLabel": "DogeGo-org/dogego",
     "prerelease": true,
-    "publishedAt": "2026-12-28T09:53:33Z",
+    "publishedAt": "2026-12-31T13:03:44Z",
     "assets": [
       {
         "name": "checksums.txt",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/checksums.txt",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/checksums.txt",
         "size": 1498,
-        "digest": "sha256:f6191ee3d41b1b9255cb9b8b7327c604c958d02fc3fbe95cef63c59c91beff8c"
+        "digest": "sha256:7d061ae0c998a92c1fd103277c3e02ee31237422d3fa0c9e69c2abe1937a2685"
       },
       {
-        "name": "DogeGo-0.1.4-beta-aarch64.AppImage",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-aarch64.AppImage",
-        "size": 17721864,
-        "digest": "sha256:110edc9a22154436da27226a76351fe652331b178e51c5a82ddaf88ba45dd0a8"
+        "name": "DogeGo-0.1.5-beta-aarch64.AppImage",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-aarch64.AppImage",
+        "size": 17738248,
+        "digest": "sha256:e335ae118b35b1db07c4a333f4869609dc7f1e9544f92d412287c1c1e228de23"
       },
       {
-        "name": "DogeGo-0.1.4-beta-aarch64.AppImage.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-aarch64.AppImage.sha256",
+        "name": "DogeGo-0.1.5-beta-aarch64.AppImage.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-aarch64.AppImage.sha256",
         "size": 64,
-        "digest": "sha256:8a1a35e0d36f50599e2db9c96548bf4a617d51b88d60c2111eaaade92dccfe34"
+        "digest": "sha256:0fbc89f4cc8e4d63c4d61a82edaebbf5dbbd75a461885e565ac870e05bf65ccc"
       },
       {
-        "name": "DogeGo-0.1.4-beta-mac-amd64.dmg",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-mac-amd64.dmg",
-        "size": 23493535,
-        "digest": "sha256:00a7adcbb26bd5d0f1a8b90aa6f8eab922c65cfb1c6fafc0ec403860b6b7a971"
+        "name": "DogeGo-0.1.5-beta-mac-amd64.dmg",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-mac-amd64.dmg",
+        "size": 23602028,
+        "digest": "sha256:9a3ba5c1b2023be7600ee89d6654d50d3a56b4e2a7b840fe7728379462f02c58"
       },
       {
-        "name": "DogeGo-0.1.4-beta-mac-amd64.dmg.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-mac-amd64.dmg.sha256",
+        "name": "DogeGo-0.1.5-beta-mac-amd64.dmg.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-mac-amd64.dmg.sha256",
         "size": 64,
-        "digest": "sha256:1be990289fd27745032a249caf0aa52a33f9c929b7cd2ce2e7c40f517d1373c2"
+        "digest": "sha256:f098173a58ab14f5c566eba3972877475ec711c462fc86187c2db8ac08a95af0"
       },
       {
-        "name": "DogeGo-0.1.4-beta-mac-arm64.dmg",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-mac-arm64.dmg",
-        "size": 21496886,
-        "digest": "sha256:93974c9801b2fd761a429e242f6ad4e4341d7ad3e542c38b45a0eba99955b5d7"
+        "name": "DogeGo-0.1.5-beta-mac-arm64.dmg",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-mac-arm64.dmg",
+        "size": 21520950,
+        "digest": "sha256:2811b9d290c63f6592eab346b0eddea1ac2e2401b0f9698b7fda374bb1416410"
       },
       {
-        "name": "DogeGo-0.1.4-beta-mac-arm64.dmg.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-mac-arm64.dmg.sha256",
+        "name": "DogeGo-0.1.5-beta-mac-arm64.dmg.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-mac-arm64.dmg.sha256",
         "size": 64,
-        "digest": "sha256:5d5d1af49c96c59d74d2d26453b0b7017a3de09ddcd0c298bdadb9b34a9c9c95"
+        "digest": "sha256:b758e75bdb8b12e0b19416263c5677b0f21be13bfb2819cc81a2333a74a3d8b5"
       },
       {
-        "name": "DogeGo-0.1.4-beta-Setup-arm64.exe",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-Setup-arm64.exe",
-        "size": 15910431,
-        "digest": "sha256:1ba05719ce096358b47383b925234756ed84507949fd5f4e5661e21a934c25c3"
+        "name": "DogeGo-0.1.5-beta-Setup-arm64.exe",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-Setup-arm64.exe",
+        "size": 15923268,
+        "digest": "sha256:8f5ed61a0e9a01e4cb5d016ce0fbd5caddf6c7760730ffcadfdb3b85ff2f2a80"
       },
       {
-        "name": "DogeGo-0.1.4-beta-Setup-arm64.exe.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-Setup-arm64.exe.sha256",
+        "name": "DogeGo-0.1.5-beta-Setup-arm64.exe.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-Setup-arm64.exe.sha256",
         "size": 64,
-        "digest": "sha256:89ff37ca097edbd9b7f2e094de215b8b875dab5c6a20b4ac70bcbac5ed90d8e0"
+        "digest": "sha256:0e75c148e663730f986d65b281336ffe971fada2b6ae5926110d5e737922b192"
       },
       {
-        "name": "DogeGo-0.1.4-beta-Setup-x64.exe",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-Setup-x64.exe",
-        "size": 16792468,
-        "digest": "sha256:c6082cf482c1b450e3b4db0a5da0b6b24b2be9c60a06881dc96107f24e8fdc32"
+        "name": "DogeGo-0.1.5-beta-Setup-x64.exe",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-Setup-x64.exe",
+        "size": 16815576,
+        "digest": "sha256:2d73cbfab49f64d1ea1996a8079f34cbe0f8148d6d98283f13970efa99ee2085"
       },
       {
-        "name": "DogeGo-0.1.4-beta-Setup-x64.exe.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-Setup-x64.exe.sha256",
+        "name": "DogeGo-0.1.5-beta-Setup-x64.exe.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-Setup-x64.exe.sha256",
         "size": 64,
-        "digest": "sha256:b0fc9fe242f394929c20d0921d6fbbcffc846e6e4530007ebfd10ddb728c8fc6"
+        "digest": "sha256:3b379b3cbb6a72f0aeecf02703d1ff3ac9f9a256c6f57e609e5d87f987e4a1b3"
       },
       {
-        "name": "DogeGo-0.1.4-beta-x86_64.AppImage",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-x86_64.AppImage",
+        "name": "DogeGo-0.1.5-beta-x86_64.AppImage",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-x86_64.AppImage",
         "size": 18889208,
-        "digest": "sha256:42ec6bef66a5e4de79b566c668ef9144c5f920ff1a529f7b8257ca3f99213444"
+        "digest": "sha256:969dc4cf11b0eecea3b36a1144bc9846e68c3facf2c8ffe63b565249d5e612b8"
       },
       {
-        "name": "DogeGo-0.1.4-beta-x86_64.AppImage.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/DogeGo-0.1.4-beta-x86_64.AppImage.sha256",
+        "name": "DogeGo-0.1.5-beta-x86_64.AppImage.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/DogeGo-0.1.5-beta-x86_64.AppImage.sha256",
         "size": 64,
-        "digest": "sha256:ec011eab2de71ba0d72b6d17bb04d1209b3fae13a4da9d2e5915f04d9ff17f08"
+        "digest": "sha256:5084229595d4d6c6da047866a8f93d070f41e127c2da2f9ac4412b848aae8bfd"
       },
       {
-        "name": "dogego-0.1.4-beta.aarch64.rpm",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-0.1.4-beta.aarch64.rpm",
-        "size": 19168625,
-        "digest": "sha256:d6331974fc45b6edcc931647c7c5b3fa9e1b72dc7a01a0d2fc9efd2ec1459aca"
+        "name": "dogego-0.1.5-beta.aarch64.rpm",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-0.1.5-beta.aarch64.rpm",
+        "size": 19192103,
+        "digest": "sha256:834031050d6712958d10ab2688aebc9ebc4cdb719ec819ceadc958d6a508b552"
       },
       {
-        "name": "dogego-0.1.4-beta.aarch64.rpm.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-0.1.4-beta.aarch64.rpm.sha256",
+        "name": "dogego-0.1.5-beta.aarch64.rpm.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-0.1.5-beta.aarch64.rpm.sha256",
         "size": 64,
-        "digest": "sha256:5fba532aa7e8a283e25c003a28b7f65ebdde846603ede77bcc3376231746b31e"
+        "digest": "sha256:cebfedbd2a7ed027db3d19ed2789c8fa8d4715d09ffea8ef773b7461314a07c7"
       },
       {
-        "name": "dogego-0.1.4-beta.x86_64.rpm",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-0.1.4-beta.x86_64.rpm",
-        "size": 20312148,
-        "digest": "sha256:1f88d6ac509188ad3e9d4d0a9504fbc393b9df28532229a02503c44507bd4081"
+        "name": "dogego-0.1.5-beta.x86_64.rpm",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-0.1.5-beta.x86_64.rpm",
+        "size": 20330165,
+        "digest": "sha256:34a7118c09a472d3b58ab321c880186072faf2e3be55229bec9e4635cd19a14f"
       },
       {
-        "name": "dogego-0.1.4-beta.x86_64.rpm.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-0.1.4-beta.x86_64.rpm.sha256",
+        "name": "dogego-0.1.5-beta.x86_64.rpm.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-0.1.5-beta.x86_64.rpm.sha256",
         "size": 64,
-        "digest": "sha256:c02b5f2d2fc7f923f8d68efe2593059b315c9471eeca6c54e21daae8eda503a2"
+        "digest": "sha256:bdb0b99b6e28c444ecfa2587a0920e996d975d90fe37d84be0e8db21ee4a5f16"
       },
       {
         "name": "dogego-darwin-amd64",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-darwin-amd64",
-        "size": 42791384,
-        "digest": "sha256:6f45fd73c2fd92f36d169bd86a4430f267e2a3231d19718e0e9011499729368c"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-darwin-amd64",
+        "size": 42873384,
+        "digest": "sha256:2279d41f18baf81ab692803588251f07f9bd8521cf3310db01b5401fb1a7b14f"
       },
       {
         "name": "dogego-darwin-amd64.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-darwin-amd64.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-darwin-amd64.sha256",
         "size": 64,
-        "digest": "sha256:ab2a9e8e12b970984827b18c890ff518cf08b83895e3b5070bb870018dfc086c"
+        "digest": "sha256:bf441bb228110a83365b7730b8c264086cefa170c0ddcd58109a58fac4972f0f"
       },
       {
         "name": "dogego-darwin-arm64",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-darwin-arm64",
-        "size": 41366242,
-        "digest": "sha256:e5b0e93c9f695807f3870335b705154d9a31ec61834c6a231994c9134c1bcc1f"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-darwin-arm64",
+        "size": 41432370,
+        "digest": "sha256:f9d72a15ce1fe60b8259153fd31c36f1ced67a2b1e34431f5ff49dd72d04cbb2"
       },
       {
         "name": "dogego-darwin-arm64.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-darwin-arm64.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-darwin-arm64.sha256",
         "size": 64,
-        "digest": "sha256:410a0939b7014564d9e702dd960db4c06298d2e4535423c8c0f68df207c3a561"
+        "digest": "sha256:f0d1112b79ca92df2b8726f77b0578ad920060d47024e3e144c1a393e3dd67e4"
       },
       {
         "name": "dogego-linux-amd64",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-linux-amd64",
-        "size": 45724680,
-        "digest": "sha256:e76a3e852f401bfb1956b79832f13b349d1021ca93db9758d8daf50bed39b426"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-linux-amd64",
+        "size": 45810728,
+        "digest": "sha256:8cebbe67a04953e1017c8c1a56573dcced3dc7f8f9cd064edf8a295d34c7961d"
       },
       {
         "name": "dogego-linux-amd64.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-linux-amd64.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-linux-amd64.sha256",
         "size": 64,
-        "digest": "sha256:cfc999cbe61836b2d0183297d38ccf41215ea458b506e00799b1b305109ea79f"
+        "digest": "sha256:559fac361113b88aa585228c1ceed687e2403959eba476e15f88323fa3f8d323"
       },
       {
         "name": "dogego-linux-arm64",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-linux-arm64",
-        "size": 43796000,
-        "digest": "sha256:171968e2c8658baa8d90f822556bc8bb8c2405fdaa5cae69c56dcb0b650070c2"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-linux-arm64",
+        "size": 43927136,
+        "digest": "sha256:ff5270f75a76cde14693e1781935551e22d334a90ad619157744fa5afdaef7ba"
       },
       {
         "name": "dogego-linux-arm64.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-linux-arm64.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-linux-arm64.sha256",
         "size": 64,
-        "digest": "sha256:4becd905d7d1ccae5c619a949037f1eb5fdcf15b1243211ef04c05a5450e4a88"
+        "digest": "sha256:58b396fc4513278ffe5d017f4b7082a3748d93fe2f1feebb1117163488100a0c"
       },
       {
         "name": "dogego-windows-amd64.exe",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-windows-amd64.exe",
-        "size": 44077568,
-        "digest": "sha256:3403b97e72226c7355f1dc0b962cfe9e27a837f2e7a2ce97ed9501b33991876a"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-windows-amd64.exe",
+        "size": 44158464,
+        "digest": "sha256:f22da6cc4792205435f731046078c251952b9152bb0bd3a0e0d376eb8cad3d58"
       },
       {
         "name": "dogego-windows-amd64.exe.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-windows-amd64.exe.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-windows-amd64.exe.sha256",
         "size": 64,
-        "digest": "sha256:6329ec1fb268df714b4a2ced0062fb98d43c7d997ac29ffc86db6bdbaae0015f"
+        "digest": "sha256:3f0b56c3342b89d3e975ac8bcf7a478888a04e17aef8a0af89f1680f28a5cdf9"
       },
       {
         "name": "dogego-windows-arm64.exe",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-windows-arm64.exe",
-        "size": 41545216,
-        "digest": "sha256:1f3b2726d477e7fb3910687cc049e2c4ba8bb6ba0b79d84b66eaf4531c6eee32"
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-windows-arm64.exe",
+        "size": 41616896,
+        "digest": "sha256:8847d659788f83827f048217309850edf633740d781fb06554e5668eb9cf8b4d"
       },
       {
         "name": "dogego-windows-arm64.exe.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego-windows-arm64.exe.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego-windows-arm64.exe.sha256",
         "size": 64,
-        "digest": "sha256:443009052dfa6186fa67ea3819f622717d50632b25bd57cb51be7d04b9b8cbba"
+        "digest": "sha256:8e61e9ec7124aa4f08707f7c1c135c57744b0ccdbb32aaa8d87cee053e1021f6"
       },
       {
-        "name": "dogego_0.1.4-beta_amd64.deb",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego_0.1.4-beta_amd64.deb",
-        "size": 19621566,
-        "digest": "sha256:0ac4a9207bf45ee4b7bfc4105d5e27372d746e8da62042e97ce2acc2768b424d"
+        "name": "dogego_0.1.5-beta_amd64.deb",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego_0.1.5-beta_amd64.deb",
+        "size": 19655320,
+        "digest": "sha256:c04721a60dbf6f799fef84f9f4c87ada25c7a3ff9c368fded89524851c4381f6"
       },
       {
-        "name": "dogego_0.1.4-beta_amd64.deb.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego_0.1.4-beta_amd64.deb.sha256",
+        "name": "dogego_0.1.5-beta_amd64.deb.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego_0.1.5-beta_amd64.deb.sha256",
         "size": 64,
-        "digest": "sha256:d4bb6b6d33956b26e1966378f7cbafd264d280cd173115936b1aad2a88a24732"
+        "digest": "sha256:0019de4629d5c2f528ed299e76a732212edee73e89fe4694b3c9f859e2d1aa63"
       },
       {
-        "name": "dogego_0.1.4-beta_arm64.deb",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego_0.1.4-beta_arm64.deb",
-        "size": 18556652,
-        "digest": "sha256:584c0d4380cc88c63d030e22a3738f6378b35f9123016718d1e5e43eb15a597f"
+        "name": "dogego_0.1.5-beta_arm64.deb",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego_0.1.5-beta_arm64.deb",
+        "size": 18573044,
+        "digest": "sha256:162d578eb36f14f75c811d5baea43eb62a7a532806fc5a6a4e504758cbf49692"
       },
       {
-        "name": "dogego_0.1.4-beta_arm64.deb.sha256",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/dogego_0.1.4-beta_arm64.deb.sha256",
+        "name": "dogego_0.1.5-beta_arm64.deb.sha256",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/dogego_0.1.5-beta_arm64.deb.sha256",
         "size": 64,
-        "digest": "sha256:fb77205b778eb1e7329d6f448cfc7facbc6d97897c11008d93c73ad2c7db7f1a"
+        "digest": "sha256:4723853b5a8fe80c64413aa45546df056e88c23b7072347735386bcd044f3439"
       },
       {
         "name": "manifest.json",
-        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.4-beta/manifest.json",
+        "browser_download_url": "https://github.com/DogeGo-org/dogego/releases/download/v0.1.5-beta/manifest.json",
         "size": 4689,
-        "digest": "sha256:e4856b96cbb0f06553d668b472e470a7aa5d3c1273ae4532b531dfd564d9d5de"
+        "digest": "sha256:80294b5a0b68ef80d7beb56ac7586b1853007cf73e3c756caf8f941f8bb6f8b8"
       }
     ],
     "checksums": {
-      "windows-setup-x64": "c6082cf482c1b450e3b4db0a5da0b6b24b2be9c60a06881dc96107f24e8fdc32",
-      "windows-setup-arm64": "1ba05719ce096358b47383b925234756ed84507949fd5f4e5661e21a934c25c3",
-      "windows-exe-amd64": "3403b97e72226c7355f1dc0b962cfe9e27a837f2e7a2ce97ed9501b33991876a",
-      "windows-exe-arm64": "1f3b2726d477e7fb3910687cc049e2c4ba8bb6ba0b79d84b66eaf4531c6eee32",
-      "macos-dmg-amd64": "00a7adcbb26bd5d0f1a8b90aa6f8eab922c65cfb1c6fafc0ec403860b6b7a971",
-      "macos-dmg-arm64": "93974c9801b2fd761a429e242f6ad4e4341d7ad3e542c38b45a0eba99955b5d7",
-      "linux-appimage-amd64": "42ec6bef66a5e4de79b566c668ef9144c5f920ff1a529f7b8257ca3f99213444",
-      "linux-appimage-arm64": "110edc9a22154436da27226a76351fe652331b178e51c5a82ddaf88ba45dd0a8"
+      "windows-setup-x64": "2d73cbfab49f64d1ea1996a8079f34cbe0f8148d6d98283f13970efa99ee2085",
+      "windows-setup-arm64": "8f5ed61a0e9a01e4cb5d016ce0fbd5caddf6c7760730ffcadfdb3b85ff2f2a80",
+      "windows-exe-amd64": "f22da6cc4792205435f731046078c251952b9152bb0bd3a0e0d376eb8cad3d58",
+      "windows-exe-arm64": "8847d659788f83827f048217309850edf633740d781fb06554e5668eb9cf8b4d",
+      "macos-dmg-amd64": "9a3ba5c1b2023be7600ee89d6654d50d3a56b4e2a7b840fe7728379462f02c58",
+      "macos-dmg-arm64": "2811b9d290c63f6592eab346b0eddea1ac2e2401b0f9698b7fda374bb1416410",
+      "linux-appimage-amd64": "969dc4cf11b0eecea3b36a1144bc9846e68c3facf2c8ffe63b565249d5e612b8",
+      "linux-appimage-arm64": "e335ae118b35b1db07c4a333f4869609dc7f1e9544f92d412287c1c1e228de23"
     }
   }
 }
